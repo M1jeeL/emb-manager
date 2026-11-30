@@ -219,7 +219,7 @@ export function ProductionPage() {
   // Renderizador estandarizado de acciones
   const renderActionButtons = (job: ProductionJob, isMobile = false) => {
     const baseBtnClass = isMobile
-      ? "flex-1 inline-flex justify-center items-center px-3 py-2 text-xs font-medium rounded-lg border transition shadow-xs"
+      ? "flex-1 inline-flex min-h-11 justify-center items-center px-3 py-2.5 text-sm font-medium rounded-lg border transition shadow-xs"
       : "inline-flex items-center px-2.5 py-1.5 text-xs font-semibold rounded-md transition shadow-2xs";
 
     return (
@@ -498,7 +498,7 @@ export function ProductionPage() {
                     {/* Asignación Máquina & Bordador */}
                     <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
                       <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                        <span className="block text-[10px]font-bold text-slate-400">
+                        <span className="block text-[10px] font-bold text-slate-400">
                           Máquina
                         </span>
                         <span className="font-semibold text-slate-800">
@@ -507,7 +507,7 @@ export function ProductionPage() {
                       </div>
 
                       <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                        <span className="block text-[10px]font-bold text-slate-400">
+                        <span className="block text-[10px] font-bold text-slate-400">
                           Bordador
                         </span>
                         <span className="font-semibold text-slate-800">

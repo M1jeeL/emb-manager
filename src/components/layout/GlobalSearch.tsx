@@ -28,7 +28,7 @@ export function GlobalSearch() {
       setLoading(true); setError(false);
       const query = encodeURIComponent(term.trim());
       const requests: Array<Promise<Result[]>> = [
-        apiRequest<PageResult<{ id: string; name: string; companyName: string | null; phone: string | null }>>(`/customers?name=${query}&limit=6`).then((result) => result.data.map((item) => ({ id: item.id, label: item.name, detail: item.companyName || item.phone || 'Cliente', path: `/customers?name=${query}` }))),
+        apiRequest<PageResult<{ id: string; name: string; companyName: string | null; phone: string | null }>>(`/customers?name=${query}&limit=6`).then((result) => result.data.map((item) => ({ id: item.id, label: item.name, detail: item.companyName || item.phone || 'Cliente', path: `/customers/${item.id}` }))),
         apiRequest<PageResult<{ id: string; name: string; customer: { name: string } | null }>>(`/logos?name=${query}&limit=6`).then((result) => result.data.map((item) => ({ id: item.id, label: item.name, detail: item.customer?.name ?? 'Diseño de bordado', path: `/logos/${item.id}` }))),
       ];
       if (/^\d+$/.test(term.trim())) {

@@ -1,4 +1,5 @@
 import type { Customer, Garment, Logo } from "../../../types";
+import type { TaxDocumentType } from "../../../lib/tax";
 
 export interface NewCustomerForm {
   name: string;
@@ -65,6 +66,8 @@ export interface OrderBuilderState {
   promisedAt: string;
   discount: string;
   notes: string;
+
+  taxDocumentType: TaxDocumentType;
 
   items: OrderBuilderItem[];
 }

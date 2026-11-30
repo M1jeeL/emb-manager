@@ -8,6 +8,7 @@ import type {
   DashboardProductionResponse,
   DashboardQuery,
   DashboardSalesResponse,
+  DashboardSummary,
 } from "../types";
 
 function buildQuery(params: DashboardQuery = {}) {
@@ -27,6 +28,10 @@ function buildQuery(params: DashboardQuery = {}) {
 }
 
 export const dashboardApi = {
+  getSummary() {
+    return apiRequest<DashboardSummary>("/dashboard/summary");
+  },
+
   getOverview(params: DashboardQuery = {}) {
     return apiRequest<DashboardOverviewResponse>(
       `/dashboard/overview${buildQuery(params)}`,

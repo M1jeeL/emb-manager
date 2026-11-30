@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useCreateGarment } from "../../../hooks/useGarments";
 import { useCreateOrder } from "../../../hooks/useOrders";
+import { useCustomer } from "../../../hooks/useCustomers";
 
 import type {
   OrderBuilderItem,
@@ -21,6 +22,8 @@ import { OrderCustomerSelector } from "../components/OrderCustomerSelector";
 import { OrderGarmentSelector } from "../components/OrderGarmentSelector";
 import { OrderItemCard } from "../components/OrderItemCard";
 import { OrderSummary } from "../components/OrderSummary";
+import { TaxDocumentSelector } from "../components/TaxDocumentSelector";
+import { computeTaxTotals } from "../../../lib/tax";
 
 import { useToast } from "../../../components/ui";
 import { getApiErrorMessage } from "../../../lib/getApiErrorMessage";
@@ -72,6 +75,8 @@ function createEmptyOrder(): OrderBuilderState {
     discount: "0",
     notes: "",
 
+    taxDocumentType: "NONE",
+
     items: [createEmptyItem()],
   };
 }
@@ -107,6 +112,8 @@ function buildCreateOrderPayload(order: OrderBuilderState): CreateOrderPayload {
 
     discount: order.discount || "0",
 
+    taxDocumentType: order.taxDocumentType,
+
     notes: order.notes.trim() || undefined,
 
     items: order.items.map((item) => ({
@@ -136,10 +143,16 @@ function buildCreateOrderPayload(order: OrderBuilderState): CreateOrderPayload {
           };
         }
 
+        const agreedPrice =
+          logo.logo && Number(logo.currentPrice) !== Number(logo.logo.currentPrice)
+            ? String(Math.max(0, parseMoney(logo.currentPrice)))
+            : undefined;
+
         return {
           logoId: logo.logo!.id,
 
           quantity: logo.quantity,
+          ...(agreedPrice !== undefined ? { unitPrice: agreedPrice } : {}),
           placement: logo.placement.trim() || undefined,
 
           notes: logo.notes.trim() || undefined,
@@ -160,6 +173,29 @@ export function CreateOrderPage() {
 
   const [validationError, setValidationError] = useState<string | null>(null);
 
+  // Pedido sin detalle: el cliente deja el trabajo y las cantidades por
+  // prenda se registran al terminar de bordar y empacar.
+  const [withoutDetail, setWithoutDetail] = useState(false);
+
+  // Permite llegar desde la ficha del cliente con ?customerId=... ya seleccionado.
+  const [searchParams] = useSearchParams();
+  const presetCustomerId = searchParams.get("customerId") ?? undefined;
+  const { data: presetCustomer } = useCustomer(presetCustomerId);
+
+  const [appliedPresetId, setAppliedPresetId] = useState<string | null>(null);
+
+  if (
+    presetCustomer &&
+    presetCustomer.status === "ACTIVE" &&
+    appliedPresetId !== presetCustomer.id
+  ) {
+    setAppliedPresetId(presetCustomer.id);
+
+    if (!order.customer && !order.isNewCustomer) {
+      setOrder({ ...order, customer: presetCustomer });
+    }
+  }
+
   const isSubmitting = createOrder.isPending || createGarment.isPending;
 
   const subtotal = useMemo(() => {
@@ -175,10 +211,12 @@ export function CreateOrderPage() {
 
   const discount = Math.max(0, parseMoney(order.discount));
 
-  const total = Math.max(0, subtotal - discount);
+  const taxTotals = computeTaxTotals(subtotal, discount, order.taxDocumentType);
+  const total = taxTotals.total;
 
+  // Solo cuentan las prendas ya elegidas (una fila vacía no suma unidades).
   const itemCount = order.items.reduce(
-    (totalItems, item) => totalItems + item.quantity,
+    (totalItems, item) => totalItems + (item.garment ? item.quantity : 0),
     0,
   );
 
@@ -491,6 +529,18 @@ export function CreateOrderPage() {
       }
     }
 
+    if (withoutDetail) {
+      if (order.status === "QUOTE") {
+        return "Una cotización necesita prendas. Cambia el estado inicial a Pendiente o agrega el detalle.";
+      }
+
+      if (!order.notes.trim()) {
+        return "Describe en las notas lo que dejó el cliente (prendas aproximadas, logos, indicaciones).";
+      }
+
+      return null;
+    }
+
     if (order.items.length === 0) {
       return "Debes agregar al menos una prenda.";
     }
@@ -573,7 +623,9 @@ export function CreateOrderPage() {
     }
 
     try {
-      const payload = buildCreateOrderPayload(order);
+      const payload = withoutDetail
+        ? { ...buildCreateOrderPayload({ ...order, items: [] }), status: "PENDING" as const, discount: "0" }
+        : buildCreateOrderPayload(order);
 
       const createdOrder = await createOrder.mutateAsync(payload);
 
@@ -616,7 +668,7 @@ export function CreateOrderPage() {
           type="button"
           onClick={() => navigate("/orders")}
           disabled={isSubmitting}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="hidden rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:block"
         >
           Cancelar
         </button>
@@ -900,6 +952,17 @@ export function CreateOrderPage() {
 
           <div className="md:col-span-3">
             <label className="mb-1 block text-sm font-medium text-slate-700">
+              Documento tributario
+            </label>
+            <TaxDocumentSelector
+              value={order.taxDocumentType}
+              onChange={(taxDocumentType) => updateOrder({ taxDocumentType })}
+              disabled={isSubmitting}
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-sm font-medium text-slate-700">
               Notas del pedido
             </label>
 
@@ -933,11 +996,46 @@ export function CreateOrderPage() {
             </p>
           </div>
 
-          <span className="text-sm text-slate-500">
-            {order.items.length} {order.items.length === 1 ? "ítem" : "ítems"}
-          </span>
+          {!withoutDetail && (
+            <span className="text-sm text-slate-500">
+              {order.items.length} {order.items.length === 1 ? "ítem" : "ítems"}
+            </span>
+          )}
         </div>
 
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <input
+            type="checkbox"
+            checked={withoutDetail}
+            disabled={isSubmitting}
+            onChange={(event) => {
+              setValidationError(null);
+              setWithoutDetail(event.target.checked);
+              if (event.target.checked) updateOrder({ status: "PENDING" });
+            }}
+            className="mt-1 h-4 w-4"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-slate-900">
+              Registrar sin detalle por ahora
+            </span>
+            <span className="mt-0.5 block text-sm text-slate-500">
+              Úsalo cuando el cliente deja el trabajo sin cantidades exactas. El pedido queda
+              pendiente y al terminar de empacar registras las prendas, bordados y cantidades
+              desde la ficha del pedido.
+            </span>
+          </span>
+        </label>
+
+        {withoutDetail ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            Se creará como <strong>pedido pendiente</strong> con total $0. Describe en las{" "}
+            <strong>notas del pedido</strong> lo que trajo el cliente (por ejemplo: "aprox. 40
+            poleras, logo pecho izquierdo"). No podrá marcarse como entregado hasta registrar el
+            detalle.
+          </div>
+        ) : (
+        <>
         <div className="space-y-4">
           {order.items.map((item) => {
             /*
@@ -1039,7 +1137,9 @@ export function CreateOrderPage() {
                   ...logo,
                   logoId: logo.logo?.id ?? logo.id,
                   unitPrice: logo.currentPrice,
+                  catalogPrice: logo.logo?.currentPrice,
                 }))}
+                onLogoPriceChange={(logoId, price) => setOrder((current) => ({ ...current, items: current.items.map((entry) => entry.id === item.id ? { ...entry, logos: entry.logos.map((logo) => logo.id === logoId ? { ...logo, currentPrice: price } : logo) } : entry) }))}
                 customerId={order.customer?.id}
                 onQuantityChange={(quantity) =>
                   handleQuantityChange(item.id, quantity)
@@ -1065,6 +1165,8 @@ export function CreateOrderPage() {
         >
           + Agregar otra prenda
         </button>
+        </>
+        )}
       </section>
 
       {/* ======================================================
@@ -1077,6 +1179,8 @@ export function CreateOrderPage() {
         subtotal={subtotal}
         discount={discount}
         total={total}
+        taxDocumentType={order.taxDocumentType}
+        taxAmount={taxTotals.tax}
         status={order.status}
         onStatusChange={(status) => {
           if (status === "QUOTE" || status === "PENDING") {
@@ -1112,6 +1216,34 @@ export function CreateOrderPage() {
               : "Crear pedido"}
         </button>
       </div>
+
+      {/* Barra fija en celular: total y acción siempre a la vista. */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-slate-500">
+              {withoutDetail
+                ? "Sin detalle · se cobra al terminar"
+                : `${itemCount} ${itemCount === 1 ? "prenda" : "prendas"} · Total`}
+            </p>
+            <p className="truncate text-lg font-bold text-slate-950">
+              {new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(withoutDetail ? 0 : total)}
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="shrink-0 rounded-lg bg-indigo-600 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {isSubmitting
+              ? "Creando..."
+              : order.status === "QUOTE" && !withoutDetail
+                ? "Crear cotización"
+                : "Crear pedido"}
+          </button>
+        </div>
+      </div>
+      <div className="h-20 lg:hidden" aria-hidden="true" />
     </form>
   );
 }

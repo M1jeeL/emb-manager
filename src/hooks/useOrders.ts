@@ -12,6 +12,8 @@ import type {
   CreateOrderPayload,
   OrderFilters,
   UpdateOrderPayload,
+  UpdateOrderItemsPayload,
+  UpdateTaxDocumentPayload,
 } from "../types";
 
 /* ============================================================
@@ -94,6 +96,83 @@ export function useUpdateOrder(id: string) {
       queryClient.invalidateQueries({
         queryKey: orderKeys.lists(),
       });
+    },
+  });
+}
+
+/* ============================================================
+ * UPDATE ITEMS
+ * ============================================================ */
+
+export function useUpdateOrderItems(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateOrderItemsPayload) =>
+      ordersApi.updateItems(id, payload),
+
+    onSuccess: (order) => {
+      queryClient.setQueryData(orderKeys.detail(order.id), order);
+      queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ["production"] });
+      queryClient.invalidateQueries({ queryKey: ["customers", "overview"] });
+    },
+  });
+}
+
+/* ============================================================
+ * TAX DOCUMENT
+ * ============================================================ */
+
+export function useUpdateTaxDocument(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: UpdateTaxDocumentPayload) =>
+      ordersApi.updateTaxDocument(id, payload),
+
+    onSuccess: (order) => {
+      queryClient.setQueryData(orderKeys.detail(order.id), order);
+      queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+/* ============================================================
+ * DELETE
+ * ============================================================ */
+
+export function useDeleteOrder() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => ordersApi.remove(id),
+
+    onSuccess: (_result, id) => {
+      queryClient.removeQueries({ queryKey: orderKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ["production"] });
+      queryClient.invalidateQueries({ queryKey: ["customers", "overview"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
+/* ============================================================
+ * DUPLICATE
+ * ============================================================ */
+
+export function useDuplicateOrder() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => ordersApi.duplicate(id),
+
+    onSuccess: (order) => {
+      queryClient.setQueryData(orderKeys.detail(order.id), order);
+      queryClient.invalidateQueries({ queryKey: orderKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ["customers", "overview"] });
     },
   });
 }

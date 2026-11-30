@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   useChangeCustomerStatus,
@@ -257,7 +257,28 @@ export function CustomersPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Celular: tarjetas tocables que abren la ficha del cliente */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {customers.map((customer) => (
+                <li key={customer.id} className="flex items-center gap-3 px-4 py-3">
+                  <Link to={`/customers/${customer.id}`} className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-medium text-slate-900">{customer.name}</p>
+                      <span className={customer.status === "ACTIVE" ? "rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700" : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"}>{customer.status === "ACTIVE" ? "Activo" : "Inactivo"}</span>
+                    </div>
+                    <p className="truncate text-sm text-slate-500">
+                      {[customer.companyName, customer.phone ?? customer.email].filter(Boolean).join(" · ") || "Sin datos de contacto"}
+                    </p>
+                  </Link>
+                  {customer.phone && (
+                    <a href={`tel:${customer.phone}`} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700" aria-label={`Llamar a ${customer.name}`}>
+                      Llamar
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="w-full">
                 <TableHeader className="border-b bg-slate-50">
                   <TableRow>
@@ -285,9 +306,12 @@ export function CustomersPage() {
                   {customers.map((customer) => (
                     <TableRow key={customer.id} className="hover:bg-slate-50">
                       <TableCell className="px-6 py-4">
-                        <div className="font-medium text-slate-900">
+                        <Link
+                          to={`/customers/${customer.id}`}
+                          className="font-medium text-slate-900 hover:text-indigo-700 hover:underline"
+                        >
                           {customer.name}
-                        </div>
+                        </Link>
                         <div className="text-sm text-slate-500">
                           {customer.email ?? "Sin email"}
                         </div>
@@ -316,6 +340,12 @@ export function CustomersPage() {
                       </TableCell>
                       <TableCell className="px-6 py-4">
                         <div className="flex justify-end gap-3">
+                          <Link
+                            to={`/customers/${customer.id}`}
+                            className="text-sm font-medium text-slate-900 hover:text-indigo-700"
+                          >
+                            Ver ficha
+                          </Link>
                           <button
                             type="button"
                             onClick={() => openEditForm(customer)}

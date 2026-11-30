@@ -25,6 +25,9 @@ const STATUS_OPTIONS: Array<{
 ];
 
 export function EmployeeFilters({ filters, onChange }: EmployeeFiltersProps) {
+  // En celular los filtros se pliegan para que la lista quede a la vista.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const [localName, setLocalName] = useState(filters.name ?? "");
 
   const [localEmail, setLocalEmail] = useState(filters.email ?? "");
@@ -91,11 +94,21 @@ export function EmployeeFilters({ filters, onChange }: EmployeeFiltersProps) {
 
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className={`${mobileOpen ? "mb-4" : ""} md:mb-4 flex items-center justify-between gap-3`}>
         <div>
-          <h2 className="font-semibold text-slate-900">Filtros</h2>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-expanded={mobileOpen}
+            className="flex items-center gap-2 text-left md:pointer-events-none"
+          >
+            <h2 className="font-semibold text-slate-900">Filtros</h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 md:hidden">
+              {mobileOpen ? "Ocultar" : "Mostrar"}
+            </span>
+          </button>
 
-          <p className="text-sm text-slate-500">
+          <p className="hidden md:block text-sm text-slate-500">
             Busca y filtra los empleados registrados.
           </p>
         </div>
@@ -111,7 +124,7 @@ export function EmployeeFilters({ filters, onChange }: EmployeeFiltersProps) {
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className={`${mobileOpen ? "grid" : "hidden"} md:grid gap-4 md:grid-cols-2 lg:grid-cols-3`}>
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Nombre

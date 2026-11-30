@@ -215,7 +215,24 @@ export function LogosPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Celular: tarjetas que abren el detalle del logo */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {logos.map((logo) => (
+                <li key={logo.id}>
+                  <button type="button" onClick={() => openDetailPage(logo)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium text-slate-900">{logo.name}</p>
+                        <span className={logo.status === "ACTIVE" ? "rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700" : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"}>{logo.status === "ACTIVE" ? "Activo" : "Archivado"}</span>
+                      </div>
+                      <p className="truncate text-sm text-slate-500">{logo.customer?.name ?? "Sin cliente"}</p>
+                    </div>
+                    <p className="shrink-0 text-sm font-semibold text-slate-800">{formatPrice(logo.currentPrice)}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="w-full">
                 <TableHeader className="border-b bg-slate-50">
                   <TableRow>

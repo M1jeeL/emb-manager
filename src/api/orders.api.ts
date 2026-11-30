@@ -7,6 +7,8 @@ import type {
   OrderFilters,
   OrderListResponse,
   UpdateOrderPayload,
+  UpdateOrderItemsPayload,
+  UpdateTaxDocumentPayload,
 } from "../types";
 
 function buildQueryString(filters: OrderFilters = {}) {
@@ -52,6 +54,18 @@ function buildQueryString(filters: OrderFilters = {}) {
     params.set("promisedTo", filters.promisedTo);
   }
 
+  if (filters.taxDocumentType) {
+    params.set("taxDocumentType", filters.taxDocumentType);
+  }
+
+  if (filters.taxPending) {
+    params.set("taxPending", "true");
+  }
+
+  if (filters.deadline) {
+    params.set("deadline", filters.deadline);
+  }
+
   const query = params.toString();
 
   return query ? `?${query}` : "";
@@ -93,6 +107,48 @@ export const ordersApi = {
     return apiRequest<OrderDetail>(`/orders/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    });
+  },
+
+  /* ============================================================
+   * UPDATE ITEMS
+   * ============================================================ */
+
+  updateItems(id: string, payload: UpdateOrderItemsPayload) {
+    return apiRequest<OrderDetail>(`/orders/${id}/items`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /* ============================================================
+   * TAX DOCUMENT
+   * ============================================================ */
+
+  updateTaxDocument(id: string, payload: UpdateTaxDocumentPayload) {
+    return apiRequest<OrderDetail>(`/orders/${id}/tax-document`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /* ============================================================
+   * DELETE
+   * ============================================================ */
+
+  remove(id: string) {
+    return apiRequest<{ id: string; orderNumber: number; deleted: true }>(`/orders/${id}`, {
+      method: "DELETE",
+    });
+  },
+
+  /* ============================================================
+   * DUPLICATE
+   * ============================================================ */
+
+  duplicate(id: string) {
+    return apiRequest<OrderDetail>(`/orders/${id}/duplicate`, {
+      method: "POST",
     });
   },
 

@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "../pages/LoginPage";
 import { ProtectedRoute } from "../auth/ProtectedRoute";
 import { CustomersPage } from "../features/customers/pages/CustomersPage";
+import { CustomerDetailPage } from "../features/customers/pages/CustomerDetailPage";
+import { OrderDocumentPage } from "../features/orders/pages/OrderDocumentPage";
 import { AppLayout } from "../components/layout";
 import { GarmentsPage } from "../features/garments/pages/GarmentPage";
 import { LogosPage } from "../features/logos/pages/LogosPage";
@@ -27,9 +29,13 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
 
       <Route element={<ProtectedRoute />}>
+        {/* Documento imprimible: sin menú lateral para que el PDF salga limpio. */}
+        <Route path="/orders/:id/document" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/orders"><OrderDocumentPage /></RoleRoute>} />
+
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><DashboardPage /></RoleRoute>} />
           <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/new" element={<CreateOrderPage />} />
           <Route path="/orders/:id" element={<OrderDetailPage />} />

@@ -32,10 +32,16 @@ export function Dropdown({ trigger, items, align = "right" }: DropdownProps) {
       }
     }
 
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
     document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
 
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
     };
   }, [open]);
 
@@ -79,7 +85,7 @@ export function Dropdown({ trigger, items, align = "right" }: DropdownProps) {
               disabled={item.disabled}
               onClick={() => handleItemClick(item)}
               className={[
-                "flex w-full items-center gap-2 px-4 py-2 text-left text-sm",
+                "flex w-full items-center gap-2 px-4 py-3 text-left text-sm sm:py-2",
                 "transition-colors",
                 item.danger
                   ? "text-red-600 hover:bg-red-50"

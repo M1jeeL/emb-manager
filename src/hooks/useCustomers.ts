@@ -30,6 +30,14 @@ export function useCustomer(id?: string) {
   });
 }
 
+export function useCustomerOverview(id?: string) {
+  return useQuery({
+    queryKey: ["customers", "overview", id],
+    queryFn: () => customersApi.overview(id!),
+    enabled: Boolean(id),
+  });
+}
+
 export function useCreateCustomer() {
   const queryClient = useQueryClient();
 

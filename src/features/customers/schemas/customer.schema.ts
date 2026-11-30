@@ -26,6 +26,11 @@ export const customerSchema = z.object({
     .trim()
     .max(150, "El nombre de empresa no puede superar los 150 caracteres"),
 
+  businessActivity: z
+    .string()
+    .trim()
+    .max(150, "El giro no puede superar los 150 caracteres"),
+
   address: z
     .string()
     .trim()

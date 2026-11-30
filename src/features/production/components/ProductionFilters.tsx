@@ -25,6 +25,9 @@ export function ProductionFilters({
   filters,
   onChange,
 }: ProductionFiltersProps) {
+  // En celular los filtros se pliegan para que la lista quede a la vista.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const [orderNumber, setOrderNumber] = useState(
     filters.orderNumber ? String(filters.orderNumber) : "",
   );
@@ -72,11 +75,21 @@ export function ProductionFilters({
 
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className={`${mobileOpen ? "mb-4" : ""} md:mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
         <div>
-          <h2 className="font-semibold text-slate-900">Filtros</h2>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-expanded={mobileOpen}
+            className="flex items-center gap-2 text-left md:pointer-events-none"
+          >
+            <h2 className="font-semibold text-slate-900">Filtros</h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 md:hidden">
+              {mobileOpen ? "Ocultar" : "Mostrar"}
+            </span>
+          </button>
 
-          <p className="text-sm text-slate-500">
+          <p className="hidden md:block text-sm text-slate-500">
             Encuentra rápidamente trabajos de producción.
           </p>
         </div>
@@ -92,7 +105,7 @@ export function ProductionFilters({
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className={`${mobileOpen ? "grid" : "hidden"} md:grid gap-4 md:grid-cols-2`}>
         <div>
           <label
             htmlFor="production-order-number"

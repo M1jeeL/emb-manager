@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useCreateLogo } from "../../../hooks/useLogos";
 
@@ -17,6 +17,9 @@ export function LogoCreatePage() {
   const toast = useToast();
 
   const createLogo = useCreateLogo();
+
+  const [searchParams] = useSearchParams();
+  const defaultCustomerId = searchParams.get("customerId") ?? undefined;
 
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -48,7 +51,7 @@ export function LogoCreatePage() {
       return;
     }
 
-    navigate("/logos");
+    navigate(defaultCustomerId ? `/customers/${defaultCustomerId}` : "/logos");
   }
 
   return (
@@ -76,6 +79,7 @@ export function LogoCreatePage() {
           serverError={formError}
           onSubmit={handleSubmit}
           onCancel={handleCancel}
+          defaultCustomerId={defaultCustomerId}
         />
       </div>
     </div>

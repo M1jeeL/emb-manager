@@ -290,7 +290,33 @@ export function EmployeesPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Celular: tarjetas con acciones a mano */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {employees.map((employee) => (
+                <li key={employee.id} className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate font-medium text-slate-900">{employee.firstName} {employee.lastName}</p>
+                        <span className={employee.status === "ACTIVE" ? "rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700" : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"}>{employee.status === "ACTIVE" ? "Activo" : "Inactivo"}</span>
+                      </div>
+                      <p className="truncate text-sm text-slate-500">
+                        {[employee.position || "Sin cargo", employee.phone ?? employee.email].filter(Boolean).join(" · ")}
+                      </p>
+                      <p className="text-xs text-slate-400">{employee._count.productionJobs} trabajos de producción</p>
+                    </div>
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    {employee.phone && <a href={`tel:${employee.phone}`} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700">Llamar</a>}
+                    <button type="button" onClick={() => openEditForm(employee)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700">Editar</button>
+                    <button type="button" onClick={() => handleChangeStatusClick(employee)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600">
+                      {employee.status === "ACTIVE" ? "Desactivar" : "Activar"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="w-full">
                 <TableHeader className="border-b bg-slate-50">
                   <TableRow>

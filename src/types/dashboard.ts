@@ -267,3 +267,97 @@ export interface DashboardAlert {
 export interface DashboardAlertsResponse {
   alerts: DashboardAlert[];
 }
+
+/* ============================================================
+ * RESUMEN (dashboard principal)
+ * ============================================================ */
+
+export interface DashboardSummary {
+  generatedAt: string;
+  timezone: string;
+  today: {
+    overdue: number;
+    dueToday: number;
+    atRisk: number;
+    readyToDeliver: number;
+    staleQuotes: number;
+    taxPending: number;
+  };
+  kpis: {
+    onTime: {
+      delivered: number;
+      deliveredTotal: number;
+      onTime: number;
+      rate: number | null;
+      target: number;
+      windowDays: number;
+    };
+    revenue: {
+      monthToDate: number;
+      previousMonthToDate: number;
+      previousMonthTotal: number;
+      orders: number;
+      variation: number | null;
+    };
+    receivables: {
+      total: number;
+      readyOrDelivered: number;
+      over30Days: number;
+      orders: number;
+    };
+    quotes: {
+      issued: number;
+      accepted: number;
+      rejected: number;
+      conversion: number | null;
+      openCount: number;
+      openAmount: number;
+      windowDays: number;
+    };
+  };
+  production: {
+    pendingUnits: number;
+    pendingStitches: number;
+    linesWithoutStitches: number;
+    unassignedUnits: number;
+    unassignedStitches: number;
+    machines: Array<{
+      id: string;
+      name: string;
+      status: string;
+      headCount: number | null;
+      units: number;
+      stitches: number;
+      jobs: number;
+    }>;
+    weeklyUnits: Array<{ week: string; units: number }>;
+    cycleTimeDays: number | null;
+    cycleSample: number;
+  };
+  sales: {
+    weeklyRevenue: Array<{ week: string; amount: number }>;
+    topCustomers: Array<{ id: string; name: string; amount: number; share: number }>;
+  };
+  upcoming: Array<{
+    id: string;
+    orderNumber: number;
+    status: "PENDING" | "IN_PROGRESS" | "READY";
+    promisedAt: string | null;
+    total: number;
+    balance: number;
+    customer: { id: string; name: string };
+    hasDetail: boolean;
+  }>;
+  collections: Array<{
+    id: string;
+    orderNumber: number;
+    status: string;
+    customer: string;
+    total: number;
+    paidAmount: number;
+    balance: number;
+    orderedAt: string;
+    deliveredAt: string | null;
+    ageDays: number;
+  }>;
+}

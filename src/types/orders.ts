@@ -1,3 +1,7 @@
+import type { TaxDocumentType } from "../lib/tax";
+
+export type { TaxDocumentType };
+
 export type OrderStatus =
   | "QUOTE"
   | "PENDING"
@@ -33,6 +37,7 @@ export interface OrderCustomer {
   phone: string | null;
   taxId: string | null;
   companyName: string | null;
+  businessActivity?: string | null;
   address: string | null;
   city: string | null;
   status: "ACTIVE" | "INACTIVE";
@@ -73,6 +78,12 @@ export interface OrderListItem {
   discount: string;
   total: string;
   paidAmount: string;
+
+  taxDocumentType: TaxDocumentType;
+  taxRate: string;
+  taxAmount: string;
+  taxDocumentNumber: string | null;
+  taxDocumentIssuedAt: string | null;
 
   notes: string | null;
   placement: string | null;
@@ -229,6 +240,7 @@ export interface OrderCommercialRevision {
   revision: number;
   subtotal: string;
   discount: string;
+  taxAmount?: string;
   total: string;
   reason: string | null;
   createdAt: string;
@@ -272,6 +284,9 @@ export interface CreateOrderLogoPayload {
 
   quantity: number;
 
+  /** Precio acordado para este pedido; si se omite se usa el del catálogo. */
+  unitPrice?: string;
+
   placement?: string;
 
   notes?: string;
@@ -313,6 +328,8 @@ export interface CreateOrderPayload {
 
   discount?: string;
 
+  taxDocumentType?: TaxDocumentType;
+
   notes?: string;
 
   items: CreateOrderItemPayload[];
@@ -328,6 +345,49 @@ export interface UpdateOrderPayload {
   discount?: string;
 
   notes?: string | null;
+
+  taxDocumentType?: TaxDocumentType;
+}
+
+export interface UpdateTaxDocumentPayload {
+  issued: boolean;
+  number?: string;
+}
+
+/* ============================================================
+ * UPDATE ITEMS
+ * ============================================================ */
+
+export interface UpdateOrderItemLogoPayload {
+  /** Bordado existente del pedido. */
+  id?: string;
+  /** Logo existente del catálogo (bordado nuevo). */
+  logoId?: string;
+  /** Logo nuevo (bordado nuevo). */
+  logo?: NewOrderLogo;
+
+  quantity: number;
+  unitPrice?: string;
+  placement?: string;
+  notes?: string;
+}
+
+export interface UpdateOrderItemPayload {
+  /** Prenda existente del pedido; omitir para agregar una nueva. */
+  id?: string;
+  garmentId: string;
+  quantity: number;
+  description?: string;
+  size?: string;
+  color?: string;
+  notes?: string;
+  logos: UpdateOrderItemLogoPayload[];
+}
+
+export interface UpdateOrderItemsPayload {
+  items: UpdateOrderItemPayload[];
+  /** Obligatorio cuando la cotización ya fue aceptada. */
+  reason?: string;
 }
 
 /* ============================================================
@@ -363,4 +423,12 @@ export interface OrderFilters {
   promisedFrom?: string;
 
   promisedTo?: string;
+
+  taxDocumentType?: TaxDocumentType;
+
+  /** Boletas/facturas aceptadas que falta emitir. */
+  taxPending?: boolean;
+
+  /** Plazo de entrega: atrasados, vencen hoy o próximos 3 días. */
+  deadline?: "overdue" | "today" | "soon";
 }

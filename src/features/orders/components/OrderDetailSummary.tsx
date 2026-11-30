@@ -41,9 +41,21 @@ export function OrderDetailSummary({ order }: OrderDetailSummaryProps) {
           </span>
         </div>
 
+        {order.taxDocumentType === "FACTURA" && (
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-slate-500">IVA 19 %</span>
+            <span className="font-medium text-slate-800">{formatCurrency(order.taxAmount)}</span>
+          </div>
+        )}
+
         <div className="border-t border-slate-100 pt-3">
           <div className="flex items-end justify-between gap-4">
-            <span className="font-semibold text-slate-900">Total</span>
+            <span className="font-semibold text-slate-900">
+              Total
+              {order.taxDocumentType === "BOLETA" && (
+                <span className="block text-xs font-normal text-slate-500">Boleta, IVA incluido</span>
+              )}
+            </span>
 
             <span className="text-2xl font-bold text-slate-950">
               {formatCurrency(order.total)}

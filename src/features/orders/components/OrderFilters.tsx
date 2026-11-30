@@ -80,6 +80,9 @@ export function OrderFilters({
   onChange,
   onCustomerChange,
 }: OrderFiltersProps) {
+  // En celular los filtros se pliegan para que la lista quede a la vista.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const [localOrderNumber, setLocalOrderNumber] = useState(
     filters.orderNumber ? String(filters.orderNumber) : "",
   );
@@ -159,11 +162,21 @@ export function OrderFilters({
 
   return (
     <div className="rounded-xl bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className={`${mobileOpen ? "mb-4" : ""} md:mb-4 flex items-center justify-between gap-3`}>
         <div>
-          <h2 className="font-semibold text-slate-900">Filtros</h2>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((open) => !open)}
+            aria-expanded={mobileOpen}
+            className="flex items-center gap-2 text-left md:pointer-events-none"
+          >
+            <h2 className="font-semibold text-slate-900">Filtros</h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 md:hidden">
+              {mobileOpen ? "Ocultar" : "Mostrar"}
+            </span>
+          </button>
 
-          <p className="text-sm text-slate-500">
+          <p className="hidden md:block text-sm text-slate-500">
             Busca pedidos utilizando uno o varios criterios.
           </p>
         </div>
@@ -179,7 +192,7 @@ export function OrderFilters({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className={`${mobileOpen ? "grid" : "hidden"} md:grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4`}>
         {/* Número */}
         <div>
           <label

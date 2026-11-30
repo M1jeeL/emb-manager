@@ -1,4 +1,5 @@
 import type { OrderStatus } from "../../../types";
+import type { TaxDocumentType } from "../../../lib/tax";
 
 interface OrderSummaryProps {
   itemCount: number;
@@ -10,6 +11,10 @@ interface OrderSummaryProps {
   discount: number;
 
   total: number;
+
+  taxDocumentType?: TaxDocumentType;
+
+  taxAmount?: number;
 
   status: OrderStatus;
 
@@ -43,6 +48,8 @@ export function OrderSummary({
   subtotal,
   discount,
   total,
+  taxDocumentType = "NONE",
+  taxAmount = 0,
   status,
   onStatusChange,
   disabled = false,
@@ -116,8 +123,25 @@ export function OrderSummary({
             </span>
           </div>
 
+          {taxDocumentType === "FACTURA" && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-slate-500">IVA 19 %</span>
+              <span className="font-medium text-slate-800">{formatCurrency(taxAmount)}</span>
+            </div>
+          )}
+
           <div className="flex items-end justify-between border-t border-slate-200 pt-3">
-            <span className="text-sm font-semibold text-slate-700">Total</span>
+            <span className="text-sm font-semibold text-slate-700">
+              Total
+              {taxDocumentType === "BOLETA" && (
+                <span className="block text-xs font-normal text-slate-500">
+                  IVA incluido: {formatCurrency(taxAmount)}
+                </span>
+              )}
+              {taxDocumentType === "NONE" && (
+                <span className="block text-xs font-normal text-slate-500">Sin documento, sin IVA</span>
+              )}
+            </span>
 
             <span className="text-2xl font-bold text-slate-900">
               {formatCurrency(total)}

@@ -49,6 +49,15 @@ function parseOrderNumber(value: string | null) {
   return Number.isInteger(parsed) && parsed >= 1 ? parsed : undefined;
 }
 
+const QUICK_STATUSES: Array<{ label: string; value: OrderFiltersType["status"] }> = [
+  { label: "Todos", value: undefined },
+  { label: "Cotizaciones", value: "QUOTE" },
+  { label: "Pendientes", value: "PENDING" },
+  { label: "En producción", value: "IN_PROGRESS" },
+  { label: "Listos", value: "READY" },
+  { label: "Entregados", value: "DELIVERED" },
+];
+
 export function OrdersPage() {
   const navigate = useNavigate();
 
@@ -75,6 +84,12 @@ export function OrdersPage() {
 
     promisedFrom: searchParams.get("promisedFrom") || undefined,
     promisedTo: searchParams.get("promisedTo") || undefined,
+
+    taxPending: searchParams.get("taxPending") === "true" || undefined,
+
+    deadline: (["overdue", "today", "soon"] as const).find(
+      (value) => value === searchParams.get("deadline"),
+    ),
   };
   const [filters, setFilters] = useState<OrderFiltersType>(initialFilters);
 
@@ -121,6 +136,14 @@ export function OrdersPage() {
 
     if (nextFilters.promisedTo) {
       params.set("promisedTo", nextFilters.promisedTo);
+    }
+
+    if (nextFilters.taxPending) {
+      params.set("taxPending", "true");
+    }
+
+    if (nextFilters.deadline) {
+      params.set("deadline", nextFilters.deadline);
     }
 
     if (nextFilters.page && nextFilters.page > 1) {
@@ -177,7 +200,9 @@ export function OrdersPage() {
     Boolean(filters.orderedFrom) ||
     Boolean(filters.orderedTo) ||
     Boolean(filters.promisedFrom) ||
-    Boolean(filters.promisedTo);
+    Boolean(filters.promisedTo) ||
+    Boolean(filters.taxPending) ||
+    Boolean(filters.deadline);
 
   return (
     <div className="space-y-6">
@@ -191,13 +216,73 @@ export function OrdersPage() {
           </p>
         </div>
 
-        <Button
+        {/* En celular se usa el botón central "Nuevo" de la barra inferior. */}
+        <div className="hidden lg:block">
+          <Button
+            type="button"
+            onClick={() => navigate("/orders/new")}
+            className="rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white transition hover:bg-indigo-700"
+          >
+            + Nuevo pedido
+          </Button>
+        </div>
+      </div>
+
+      {filters.deadline && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>
+            Mostrando pedidos{" "}
+            <strong>
+              {filters.deadline === "overdue"
+                ? "atrasados"
+                : filters.deadline === "today"
+                  ? "que vencen hoy"
+                  : "que vencen en los próximos 3 días"}
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => handleFiltersChange({ ...filters, deadline: undefined, page: 1 })}
+            className="shrink-0 font-semibold underline"
+          >
+            Quitar
+          </button>
+        </div>
+      )}
+
+      {/* Accesos rápidos por estado */}
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filtrar por estado">
+        {QUICK_STATUSES.map((option) => {
+          const active = !filters.taxPending && filters.status === option.value;
+
+          return (
+            <button
+              key={option.label}
+              type="button"
+              aria-pressed={active}
+              onClick={() => handleFiltersChange({ ...filters, status: option.value, taxPending: undefined, page: 1 })}
+              className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${
+                active
+                  ? "bg-slate-900 text-white"
+                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+        <button
           type="button"
-          onClick={() => navigate("/orders/new")}
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white transition hover:bg-indigo-700"
+          aria-pressed={Boolean(filters.taxPending)}
+          onClick={() => handleFiltersChange({ ...filters, status: undefined, taxPending: filters.taxPending ? undefined : true, page: 1 })}
+          className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${
+            filters.taxPending
+              ? "bg-amber-600 text-white"
+              : "bg-white text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50"
+          }`}
         >
-          + Nueva orden
-        </Button>
+          Documentos por emitir
+        </button>
       </div>
 
       {/* Filtros */}

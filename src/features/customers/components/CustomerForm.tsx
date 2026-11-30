@@ -45,6 +45,7 @@ export function CustomerForm({
       phone: "",
       taxId: "",
       companyName: "",
+      businessActivity: "",
       address: "",
       city: "",
       notes: "",
@@ -58,6 +59,7 @@ export function CustomerForm({
       phone: customer?.phone ?? "",
       taxId: customer?.taxId ?? "",
       companyName: customer?.companyName ?? "",
+      businessActivity: customer?.businessActivity ?? "",
       address: customer?.address ?? "",
       city: customer?.city ?? "",
       notes: customer?.notes ?? "",
@@ -71,6 +73,7 @@ export function CustomerForm({
       phone: data.phone,
       taxId: data.taxId,
       companyName: data.companyName,
+      businessActivity: data.businessActivity,
       address: data.address,
       city: data.city,
       notes: data.notes,
@@ -155,6 +158,20 @@ export function CustomerForm({
           />
 
           <InputError message={errors.companyName?.message} />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-sm font-medium text-slate-700">
+            Giro <span className="font-normal text-slate-400">(para factura)</span>
+          </label>
+
+          <input
+            {...register("businessActivity")}
+            className="w-full rounded-lg border border-slate-300 px-4 py-2.5 outline-none focus:border-indigo-500"
+            placeholder="Confección de prendas de vestir"
+          />
+
+          <InputError message={errors.businessActivity?.message} />
         </div>
 
         <div>

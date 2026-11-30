@@ -16,6 +16,8 @@ interface LogoFormProps {
   serverError?: string | null;
   onSubmit: (data: LogoFormData) => void | Promise<void>;
   onCancel: () => void;
+  /** Cliente preseleccionado al crear un logo (p. ej. desde la ficha del cliente). */
+  defaultCustomerId?: string;
 }
 
 export function LogoForm({
@@ -24,6 +26,7 @@ export function LogoForm({
   serverError,
   onSubmit,
   onCancel,
+  defaultCustomerId,
 }: LogoFormProps) {
   const { data: customersData, isLoading: customersLoading } = useCustomers({
     page: 1,
@@ -51,11 +54,11 @@ export function LogoForm({
   useEffect(() => {
     reset({
       name: logo?.name ?? "",
-      customerId: logo?.customerId ?? "",
+      customerId: logo?.customerId ?? defaultCustomerId ?? "",
       description: logo?.description ?? "",
       currentPrice: logo?.currentPrice ?? "0",
     });
-  }, [logo, reset]);
+  }, [logo, reset, defaultCustomerId]);
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">

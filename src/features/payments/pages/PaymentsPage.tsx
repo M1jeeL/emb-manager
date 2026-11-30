@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useCreatePayment, usePayments } from "../../../hooks/usePayments";
 
@@ -239,7 +239,28 @@ export function PaymentsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Celular: tarjetas con lo esencial del pago */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {payments.map((payment) => (
+                <li key={payment.id}>
+                  <Link to={`/orders/${payment.order.id}`} className="flex items-start justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-900">{getCustomerName(payment)}</p>
+                      <p className="text-xs text-slate-500">
+                        Pedido #{payment.order.orderNumber} · {formatDate(payment.paidAt)}
+                        {payment.reference ? ` · Ref ${payment.reference}` : ""}
+                      </p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <PaymentMethodBadge method={payment.method} />
+                        <PaymentStatusBadge status={payment.order.paymentStatus} />
+                      </div>
+                    </div>
+                    <p className="shrink-0 font-semibold text-slate-900">{formatCurrency(payment.amount)}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="w-full">
                 <TableHeader className="border-b border-slate-200 bg-slate-50">
                   <TableRow>

@@ -3,9 +3,14 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import {
   useChangeOrderStatus,
+  useDeleteOrder,
+  useDuplicateOrder,
   useOrder,
   useUpdateOrder,
 } from "../../../hooks/useOrders";
+import { useAuth } from "../../../auth/AuthContext";
+import { OrderItemsEditor } from "../components/OrderItemsEditor";
+import { OrderTaxDocumentCard } from "../components/OrderTaxDocumentCard";
 
 import { OrderDetailEditForm } from "../components/OrderDetailEditForm";
 import { OrderDetailHeader } from "../components/OrderDetailHeader";
@@ -32,6 +37,15 @@ export function OrderDetailPage() {
   const createPayment = useCreatePayment();
   const createOrderProduction = useCreateOrderProduction();
   const [isEditing, setIsEditing] = useState(false);
+  const [isEditingItems, setIsEditingItems] = useState(false);
+  const { user } = useAuth();
+  const canManage =
+    user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "MANAGER";
+  const duplicateOrder = useDuplicateOrder();
+  const deleteOrder = useDeleteOrder();
+  const canDelete = user?.role === "OWNER" || user?.role === "ADMIN";
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
   const [newStatus, setNewStatus] =
     useState<NonNullable<typeof order>["status"]>("QUOTE");
@@ -113,7 +127,8 @@ export function OrderDetailPage() {
       if (
         status === "IN_PROGRESS" &&
         order.status === "PENDING" &&
-        order._count.productionJobs === 0
+        order._count.productionJobs === 0 &&
+        order.items.length > 0
       ) {
         const result = await createOrderProduction.mutateAsync({
           orderId: order.id,
@@ -142,6 +157,41 @@ export function OrderDetailPage() {
       toast.error("No se pudo cambiar el estado", getApiErrorMessage(error));
     }
   }
+
+  async function handleDuplicate() {
+    if (!order) return;
+
+    try {
+      const copy = await duplicateOrder.mutateAsync(order.id);
+      toast.success(
+        "Cotización creada",
+        `Se creó la cotización #${copy.orderNumber} con las mismas prendas.`,
+      );
+      navigate(`/orders/${copy.id}`);
+    } catch (error) {
+      toast.error("No se pudo repetir el pedido", getApiErrorMessage(error));
+    }
+  }
+
+  async function handleDelete() {
+    if (!order) return;
+
+    try {
+      await deleteOrder.mutateAsync(order.id);
+      toast.success("Pedido eliminado", `El pedido #${order.orderNumber} se eliminó definitivamente.`);
+      navigate("/orders", { replace: true });
+    } catch (error) {
+      toast.error("No se pudo eliminar", getApiErrorMessage(error));
+    }
+  }
+
+  const canEditItems =
+    canManage &&
+    !order.taxDocumentIssuedAt &&
+    (order.status === "QUOTE" ||
+      order.status === "PENDING" ||
+      order.status === "IN_PROGRESS" ||
+      order.status === "READY");
 
   function closeForm() {
     if (createPayment.isPending) {
@@ -185,7 +235,19 @@ export function OrderDetailPage() {
       <OrderDetailHeader
         order={order}
         onBack={() => navigate("/orders")}
-        onEdit={() => setIsEditing((current) => !current)}
+        onEdit={() => {
+          setIsEditingItems(false);
+          setIsEditing((current) => !current);
+        }}
+        onDuplicate={handleDuplicate}
+        onDelete={
+          canDelete
+            ? () => {
+                setDeleteConfirmation("");
+                setIsDeleteOpen(true);
+              }
+            : undefined
+        }
         onChangeStatus={(status) => {
           setNewStatus(status);
           setIsStatusDialogOpen(true);
@@ -194,7 +256,8 @@ export function OrderDetailPage() {
         disabled={
           updateOrder.isPending ||
           changeStatus.isPending ||
-          createOrderProduction.isPending
+          createOrderProduction.isPending ||
+          duplicateOrder.isPending
         }
       />
 
@@ -214,17 +277,32 @@ export function OrderDetailPage() {
           onCancel={() => setIsEditing(false)}
           onSubmit={handleUpdateOrder}
         />
+      ) : isEditingItems ? (
+        <OrderItemsEditor order={order} onDone={() => setIsEditingItems(false)} />
       ) : (
         <>
-          <OrderProductionSection order={order} />
+          {order.items.length === 0 && order.status !== "CANCELLED" && (
+            <OrderDetailItems
+              order={order}
+              onEdit={canEditItems ? () => setIsEditingItems(true) : undefined}
+            />
+          )}
+          {order.items.length > 0 && <OrderProductionSection order={order} />}
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="space-y-6">
               <OrderDetailInfo order={order} />
-              <OrderDetailItems order={order} />
+              {order.items.length > 0 && (
+                <OrderDetailItems
+                  order={order}
+                  onEdit={canEditItems ? () => setIsEditingItems(true) : undefined}
+                />
+              )}
             </div>
 
             <div className="space-y-6">
               <OrderDetailSummary order={order} />
+
+              <OrderTaxDocumentCard order={order} canManage={canManage} />
 
               <OrderCommercialHistory order={order} />
 
@@ -243,6 +321,49 @@ export function OrderDetailPage() {
           onClose={() => setIsStatusDialogOpen(false)}
           onConfirm={handleChangeStatus}
         />
+      )}
+
+      {isDeleteOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="delete-order-title">
+          <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6">
+            <h2 id="delete-order-title" className="text-lg font-bold text-slate-950">
+              Eliminar pedido #{order.orderNumber}
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Se borrarán sus prendas, bordados, historial y trabajos de producción. Esta acción
+              <strong> no se puede deshacer</strong>. Úsala para pedidos de prueba o creados por error;
+              si el cliente desistió, mejor cancélalo para conservar el historial.
+            </p>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Escribe <strong>{order.orderNumber}</strong> para confirmar
+              <input
+                value={deleteConfirmation}
+                onChange={(event) => setDeleteConfirmation(event.target.value)}
+                inputMode="numeric"
+                autoFocus
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5"
+              />
+            </label>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setIsDeleteOpen(false)}
+                disabled={deleteOrder.isPending}
+                className="rounded-lg border border-slate-300 px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:py-2.5"
+              >
+                Volver
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleteOrder.isPending || deleteConfirmation.trim() !== String(order.orderNumber)}
+                className="rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50 sm:py-2.5"
+              >
+                {deleteOrder.isPending ? "Eliminando..." : "Eliminar definitivamente"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {isPaymentDialogOpen && (

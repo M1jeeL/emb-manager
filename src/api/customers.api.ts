@@ -7,6 +7,7 @@ import type {
   CustomerListResponse,
   UpdateCustomerPayload,
   CustomerStatus,
+  CustomerOverview,
 } from "../types";
 
 function buildQuery(filters: CustomerFilters = {}) {
@@ -56,6 +57,10 @@ export const customersApi = {
 
   findOne(id: string) {
     return apiRequest<Customer>(`/customers/${id}`);
+  },
+
+  overview(id: string) {
+    return apiRequest<CustomerOverview>(`/customers/${id}/overview`);
   },
 
   create(payload: CreateCustomerPayload) {

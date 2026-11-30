@@ -267,7 +267,27 @@ export function GarmentsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            {/* Celular: tarjetas con acciones a mano */}
+            <ul className="divide-y divide-slate-100 md:hidden">
+              {garments.map((garment) => (
+                <li key={garment.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-medium text-slate-900">{garment.name}</p>
+                      <span className={garment.active ? "rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-700" : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600"}>{garment.active ? "Activa" : "Inactiva"}</span>
+                    </div>
+                    {garment.description && <p className="truncate text-sm text-slate-500">{garment.description}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button type="button" onClick={() => openEditForm(garment)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-indigo-700">Editar</button>
+                    <button type="button" onClick={() => setGarmentToHandleStatus(garment)} disabled={changeStatus.isPending} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 disabled:opacity-50">
+                      {garment.active ? "Desactivar" : "Activar"}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <Table className="w-full">
                 <TableHeader className="border-b bg-slate-50">
                   <TableRow>

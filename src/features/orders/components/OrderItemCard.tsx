@@ -15,6 +15,11 @@ export interface OrderBuilderLogo {
 
   quantity: number;
   placement: string;
+
+  catalogPrice?: string;
+  minQuantity?: number;
+  lockedHint?: string;
+  removable?: boolean;
 }
 
 interface OrderItemCardProps {
@@ -44,6 +49,18 @@ interface OrderItemCardProps {
 
   onRemove: () => void;
 
+  /** Habilita la edición del precio unitario de cada bordado. */
+  onLogoPriceChange?: (logoId: string, price: string) => void;
+
+  /** Si es false no se puede eliminar la prenda. */
+  removable?: boolean;
+
+  /** Cantidad mínima de prendas (p. ej. por producción asignada). */
+  minQuantity?: number;
+
+  /** Aviso mostrado bajo el nombre de la prenda. */
+  notice?: string;
+
   disabled?: boolean;
 }
 
@@ -72,17 +89,27 @@ export function OrderItemCard({
   onLogoQuantityChange,
   onRemoveLogo,
   onRemove,
+  onLogoPriceChange,
+  removable = true,
+  minQuantity = 1,
+  notice,
   disabled = false,
 }: OrderItemCardProps) {
   const logosSubtotal = logos.reduce(
-    (total, logo) => total + Number(logo.unitPrice) * logo.quantity,
+    (total, logo) => total + (Number(logo.unitPrice) || 0) * logo.quantity,
     0,
+  );
+
+  const effectiveMinQuantity = Math.max(
+    1,
+    minQuantity,
+    ...logos.map((logo) => logo.minQuantity ?? 1),
   );
 
   const subtotal = logosSubtotal;
 
   function decreaseQuantity() {
-    if (quantity <= 1) return;
+    if (quantity <= effectiveMinQuantity) return;
 
     const nextQuantity = quantity - 1;
 
@@ -115,11 +142,16 @@ export function OrderItemCard({
                 {garment.description}
               </p>
             )}
+
+            {notice && (
+              <p className="mt-1 text-xs font-medium text-indigo-700">{notice}</p>
+            )}
           </div>
 
           <button
             type="button"
-            disabled={disabled}
+            disabled={disabled || !removable}
+            title={removable ? undefined : "No se puede eliminar: ya tiene producción asignada"}
             onClick={onRemove}
             className="rounded-md px-2 py-1 text-sm text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -133,7 +165,7 @@ export function OrderItemCard({
           <div className="flex items-center rounded-lg border border-slate-200">
             <button
               type="button"
-              disabled={disabled || quantity <= 1}
+              disabled={disabled || quantity <= effectiveMinQuantity}
               onClick={decreaseQuantity}
               className="px-3 py-1.5 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -144,7 +176,9 @@ export function OrderItemCard({
               type="text"
               value={quantity}
               onChange={(e) => onQuantityChange(Number(e.target.value))}
-              className="min-w-10 text-center text-sm font-semibold text-slate-900 "
+              inputMode="numeric"
+              aria-label={`Cantidad de ${garment.name}`}
+              className="w-16 text-center text-sm font-semibold text-slate-900"
             />
 
             <button
@@ -157,18 +191,18 @@ export function OrderItemCard({
             </button>
           </div>
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-2 gap-3">
           {([ ["size", "Talla"], ["color", "Color"] ] as const).map(([key, label]) => (
             <label key={key} className="text-xs font-medium text-slate-600">
               {label}
               <input value={key === "size" ? size : color} onChange={(event) => onDetailsChange({ [key]: event.target.value })} disabled={disabled} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder={key === "size" ? "Ej. M, 10, único" : "Ej. azul marino"} />
             </label>
           ))}
-          <label className="text-xs font-medium text-slate-600 sm:col-span-2">
+          <label className="col-span-2 text-xs font-medium text-slate-600">
             Descripción e instrucciones de la prenda
             <textarea value={description} onChange={(event) => onDetailsChange({ description: event.target.value })} disabled={disabled} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder="Material, personalización o instrucciones para producción" />
           </label>
-          <label className="text-xs font-medium text-slate-600 sm:col-span-2">
+          <label className="col-span-2 text-xs font-medium text-slate-600">
             Notas de preparación
             <textarea value={notes} onChange={(event) => onDetailsChange({ notes: event.target.value })} disabled={disabled} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder="Separación por tallas, entrega parcial, cuidado especial..." />
           </label>
@@ -185,7 +219,7 @@ export function OrderItemCard({
             </p>
           </div>
 
-          <span className="text-xs text-slate-500">
+          <span className="shrink-0 whitespace-nowrap text-xs text-slate-500">
             {logos.length} {logos.length === 1 ? "bordado" : "bordados"}
           </span>
         </div>
@@ -207,10 +241,19 @@ export function OrderItemCard({
                   placement: logo.placement,
                 }}
                 maxQuantity={quantity}
+                minQuantity={logo.minQuantity}
+                catalogPrice={logo.catalogPrice}
+                lockedHint={logo.lockedHint}
+                removable={logo.removable ?? true}
                 onQuantityChange={(nextQuantity) =>
                   onLogoQuantityChange(logo.id, nextQuantity)
                 }
                 onPlacementChange={(placement) => onLogoPlacementChange(logo.id, placement)}
+                onPriceChange={
+                  onLogoPriceChange
+                    ? (price) => onLogoPriceChange(logo.id, price)
+                    : undefined
+                }
                 onRemove={() => onRemoveLogo(logo.id)}
                 disabled={disabled}
               />

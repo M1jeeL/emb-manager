@@ -50,3 +50,13 @@ export function useDashboardAlerts() {
     queryFn: () => dashboardApi.getAlerts(),
   });
 }
+
+/** Indicadores clave; se refresca cada minuto mientras la pestaña está abierta. */
+export function useDashboardSummary() {
+  return useQuery({
+    queryKey: ["dashboard", "summary"],
+    queryFn: () => dashboardApi.getSummary(),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+}

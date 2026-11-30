@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 import type { OrderDetail } from "../../../types";
 
 interface OrderDetailInfoProps {
@@ -24,9 +26,18 @@ export function OrderDetailInfo({ order }: OrderDetailInfoProps) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
-        <h2 className="font-semibold text-slate-900">
-          Información del cliente
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-semibold text-slate-900">
+            Información del cliente
+          </h2>
+
+          <Link
+            to={`/customers/${customer.id}`}
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+          >
+            Ver ficha →
+          </Link>
+        </div>
       </div>
 
       <dl className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
