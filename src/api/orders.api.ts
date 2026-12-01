@@ -75,6 +75,14 @@ function buildQueryString(filters: OrderFilters = {}) {
     params.set("statusGroup", filters.statusGroup);
   }
 
+  if (filters.missingDetail) {
+    params.set("missingDetail", "true");
+  }
+
+  if (filters.noDate) {
+    params.set("noDate", "true");
+  }
+
   const query = params.toString();
 
   return query ? `?${query}` : "";

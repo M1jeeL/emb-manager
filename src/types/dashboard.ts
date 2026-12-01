@@ -282,6 +282,8 @@ export interface DashboardSummary {
     readyToDeliver: number;
     staleQuotes: number;
     taxPending: number;
+    missingDetail: number;
+    noDate: number;
   };
   kpis: {
     onTime: {

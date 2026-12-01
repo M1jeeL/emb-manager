@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ChevronRight, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { useCustomer } from "../../../hooks/useCustomers";
 import { useOrderCounts, useOrders } from "../../../hooks/useOrders";
@@ -63,7 +63,7 @@ function tabFromParams(params: URLSearchParams): Tab {
   const status = params.get("status");
   if (status && TAB_VALUES.has(status)) return status as Tab;
   // Con un filtro de plazo o de cliente, se muestran todos los estados relevantes.
-  if (params.get("deadline")) return "active";
+  if (params.get("deadline") || params.get("missingDetail") || params.get("noDate")) return "active";
   if (params.get("customerId")) return "all";
   return "active";
 }
@@ -92,6 +92,8 @@ export function OrdersPage() {
   const orderedTo = searchParams.get("orderedTo") || undefined;
   const promisedFrom = searchParams.get("promisedFrom") || undefined;
   const promisedTo = searchParams.get("promisedTo") || undefined;
+  const missingDetail = searchParams.get("missingDetail") === "true";
+  const noDate = searchParams.get("noDate") === "true";
   const page = parsePositive(searchParams.get("page"), 1);
   const limit = parsePositive(searchParams.get("limit"), 20, 100);
 
@@ -106,6 +108,8 @@ export function OrdersPage() {
     search: search || undefined,
     customerId,
     deadline,
+    missingDetail: missingDetail || undefined,
+    noDate: noDate || undefined,
     paymentStatus,
     orderedFrom,
     orderedTo,
@@ -151,7 +155,11 @@ export function OrdersPage() {
   }
 
   const orders = data?.data ?? [];
-  const hasFilters = Boolean(search || customerId || deadline || extraFilterCount > 0);
+  const hasFilters = Boolean(search || customerId || deadline || missingDetail || noDate || extraFilterCount > 0);
+  const attention = [
+    { key: "missingDetail", active: missingDetail, count: counts?.MISSING_DETAIL ?? 0, label: (n: number) => `${n} sin detalle`, hint: "esperan sus cantidades" },
+    { key: "noDate", active: noDate, count: counts?.NO_DATE ?? 0, label: (n: number) => `${n} sin fecha de entrega`, hint: "" },
+  ].filter((item) => item.count > 0 && !item.active);
 
   return (
     <div className="space-y-4">
@@ -280,6 +288,24 @@ export function OrdersPage() {
         </div>
       )}
 
+      {/* Pendientes de completar: pedidos sin cantidades o sin fecha */}
+      {tab === "active" && attention.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {attention.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setParams({ [item.key]: "true" })}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
+            >
+              <AlertTriangle size={15} aria-hidden="true" />
+              {item.label(item.count)}
+              {item.hint && <span className="hidden font-normal text-amber-800 sm:inline">· {item.hint}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Filtros activos */}
       {(customerId || deadline || hasFilters) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -287,6 +313,8 @@ export function OrdersPage() {
             <Chip label={`Cliente: ${customer?.name ?? "…"}`} onRemove={() => setParams({ customerId: undefined })} />
           )}
           {deadline && <Chip label={DEADLINE_LABELS[deadline]} tone="amber" onRemove={() => setParams({ deadline: undefined })} />}
+          {missingDetail && <Chip label="Sin detalle" tone="amber" onRemove={() => setParams({ missingDetail: undefined })} />}
+          {noDate && <Chip label="Sin fecha de entrega" tone="amber" onRemove={() => setParams({ noDate: undefined })} />}
           {search && <Chip label={`“${search}”`} onRemove={() => { setSearchDraft(""); setParams({ q: undefined }); }} />}
           {hasFilters && (
             <button type="button" onClick={clearAll} className="px-1 font-medium text-indigo-600 hover:text-indigo-800">

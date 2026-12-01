@@ -1,4 +1,5 @@
 import {
+  Calculator,
   ChartColumn,
   ClipboardList,
   Cpu,
@@ -40,6 +41,7 @@ export const navigation: NavigationSection[] = [
     title: "Operación",
     items: [
       { label: "Pedidos", path: "/orders", icon: ClipboardList },
+      { label: "Cotizador", path: "/quote", icon: Calculator, roles: MANAGEMENT },
       { label: "Clientes", path: "/customers", icon: Users },
       { label: "Producción", path: "/production", icon: Factory },
     ],

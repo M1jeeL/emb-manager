@@ -32,6 +32,8 @@ export function LogoCreatePage() {
         description: formData.description || undefined,
         customerId: formData.customerId || undefined,
         currentPrice: formData.currentPrice || "0",
+        ...(formData.stitchCount ? { stitchCount: Number(formData.stitchCount) } : {}),
+        ...(formData.colorCount ? { colorCount: Number(formData.colorCount) } : {}),
       });
 
       toast.success("Logo creado", "El logo se creó correctamente.");

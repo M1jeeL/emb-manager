@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { PromisedDateField } from "./PromisedDateField";
 import type { OrderDetail } from "../../../types";
 
 interface OrderDetailEditFormProps {
@@ -95,23 +96,7 @@ export function OrderDetailEditForm({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5 p-5 sm:p-6">
-        <div>
-          <label
-            htmlFor="order-promised-at"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Fecha comprometida
-          </label>
-
-          <input
-            id="order-promised-at"
-            type="date"
-            value={promisedAt}
-            onChange={(event) => setPromisedAt(event.target.value)}
-            disabled={loading}
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-100"
-          />
-        </div>
+        <PromisedDateField value={promisedAt} onChange={setPromisedAt} disabled={loading} />
 
         <div>
           <label

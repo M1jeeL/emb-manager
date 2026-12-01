@@ -16,3 +16,5 @@ export type * from "./payments";
 
 export type * from "./dashboard";
 export type * from "./billing";
+
+export type * from "./pricing";

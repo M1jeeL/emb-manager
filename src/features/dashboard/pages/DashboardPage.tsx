@@ -4,6 +4,8 @@ import {
   AlarmClock,
   ArrowRight,
   CalendarClock,
+  CalendarX,
+  ClipboardList,
   CircleAlert,
   FileClock,
   MessageSquareQuote,
@@ -159,21 +161,25 @@ function DashboardContent({ data }: { data: DashboardSummary }) {
 
 function TodayActions({ data }: { data: DashboardSummary }) {
   const t = data.today;
-  const actions: Array<{
+  type Action = {
     label: string;
     value: number;
     to: string;
     icon: ReactNode;
     tone: "danger" | "warning" | "neutral";
     hidden?: boolean;
-  }> = [
+  };
+  const allActions: Action[] = [
     { label: "Atrasados", value: t.overdue, to: "/orders?deadline=overdue", icon: <CircleAlert size={18} />, tone: t.overdue ? "danger" : "neutral" },
     { label: "Entregar hoy", value: t.dueToday, to: "/orders?deadline=today", icon: <CalendarClock size={18} />, tone: t.dueToday ? "warning" : "neutral" },
     { label: "Vencen en 3 días", value: t.atRisk, to: "/orders?deadline=soon", icon: <AlarmClock size={18} />, tone: "neutral" },
     { label: "Listos para entregar", value: t.readyToDeliver, to: "/orders?status=READY", icon: <PackageCheck size={18} />, tone: "neutral" },
     { label: "Cotizaciones sin respuesta", value: t.staleQuotes, to: `/orders?status=QUOTE&orderedTo=${threeDaysAgo()}`, icon: <MessageSquareQuote size={18} />, tone: "neutral" },
     { label: "Documentos por emitir", value: t.taxPending, to: "/billing", icon: <FileClock size={18} />, tone: t.taxPending ? "warning" : "neutral" },
+    { label: "Sin detalle", value: t.missingDetail ?? 0, to: "/orders?missingDetail=true", icon: <ClipboardList size={18} />, tone: "warning", hidden: !t.missingDetail },
+    { label: "Sin fecha de entrega", value: t.noDate ?? 0, to: "/orders?noDate=true", icon: <CalendarX size={18} />, tone: "warning", hidden: !t.noDate },
   ];
+  const actions = allActions.filter((action) => !action.hidden);
 
   const allClear = actions.every((action) => action.value === 0);
 
@@ -193,7 +199,7 @@ function TodayActions({ data }: { data: DashboardSummary }) {
           Todo al día: no hay pedidos atrasados, entregas para hoy ni pendientes administrativos.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8">
           {actions.map((action) => (
             <Link
               key={action.label}

@@ -41,6 +41,8 @@ export function LogoEditPage() {
           description: formData.description || undefined,
           customerId: formData.customerId || undefined,
           currentPrice: formData.currentPrice || "0",
+          ...(formData.stitchCount ? { stitchCount: Number(formData.stitchCount) } : {}),
+          ...(formData.colorCount ? { colorCount: Number(formData.colorCount) } : {}),
         },
       });
 

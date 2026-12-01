@@ -3,6 +3,7 @@ import { organizationApi, type OrganizationSettings } from '../../api/organizati
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { Button, Input } from '../../components/ui';
+import { PricingSettingsSection } from './PricingSettingsSection';
 
 export function SettingsPage() {
   const { user } = useAuth();
@@ -64,6 +65,9 @@ export function SettingsPage() {
       <Button type="submit" disabled={saving || !['OWNER', 'ADMIN'].includes(user?.role ?? '')}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
       {!['OWNER', 'ADMIN'].includes(user?.role ?? '') && <p className="text-sm text-slate-500">Solo un propietario o administrador puede cambiar estos datos.</p>}
     </form>
+    {['OWNER', 'ADMIN', 'MANAGER'].includes(user?.role ?? '') && (
+      <div id="costos"><PricingSettingsSection canEdit={['OWNER', 'ADMIN'].includes(user?.role ?? '')} /></div>
+    )}
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="font-semibold text-slate-900">Seguridad de la cuenta</h2><p className="mt-1 text-sm text-slate-500">Cierra las sesiones activas en otros dispositivos. Esta sesión seguirá abierta.</p>
       <Button className="mt-4" variant="secondary" onClick={logoutOtherSessions}>Cerrar otras sesiones</Button>

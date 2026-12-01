@@ -1,4 +1,7 @@
-import { Trash2 } from "lucide-react";
+import { Lightbulb, Trash2 } from "lucide-react";
+
+import type { PricingSettings } from "../../../types";
+import { estimateEmbroidery, evaluatePrice, formatMinutes } from "../../../lib/pricing";
 
 import { QuantityStepper } from "../../../components/ui/QuantityStepper";
 
@@ -34,6 +37,15 @@ interface OrderItemLogoRowProps {
   onRemove: () => void;
 
   disabled?: boolean;
+
+  /** Datos para mostrar el precio sugerido y la rentabilidad. */
+  pricing?: {
+    settings: PricingSettings;
+    stitches: number | null;
+    colors: number | null;
+    /** Prendas con este logo en todo el pedido. */
+    orderQuantity: number;
+  };
 }
 
 function formatCurrency(value: string | number) {
@@ -58,6 +70,7 @@ export function OrderItemLogoRow({
   onPriceChange,
   onRemove,
   disabled = false,
+  pricing,
 }: OrderItemLogoRowProps) {
   const subtotal = (Number(logo.unitPrice) || 0) * logo.quantity;
   const priceDiffers =
@@ -131,6 +144,8 @@ export function OrderItemLogoRow({
         </div>
       </div>
 
+      {pricing && <PriceSuggestion pricing={pricing} price={Number(logo.unitPrice) || 0} onUse={onPriceChange} disabled={disabled} />}
+
       {/* Ubicación */}
       <label className="mt-3 block text-xs font-medium text-slate-600">
         Ubicación del bordado
@@ -150,6 +165,68 @@ export function OrderItemLogoRow({
           {logo.quantity} × {formatCurrency(logo.unitPrice)}
         </span>
         <span className="font-bold text-slate-900">{formatCurrency(subtotal)}</span>
+      </p>
+    </div>
+  );
+}
+
+function PriceSuggestion({
+  pricing,
+  price,
+  onUse,
+  disabled,
+}: {
+  pricing: NonNullable<OrderItemLogoRowProps["pricing"]>;
+  price: number;
+  onUse?: (price: string) => void;
+  disabled?: boolean;
+}) {
+  if (!pricing.stitches) {
+    return (
+      <p className="mt-2 text-xs text-slate-400">
+        Registra las puntadas del logo para ver el precio sugerido.
+      </p>
+    );
+  }
+
+  const estimate = estimateEmbroidery(
+    { stitches: pricing.stitches, colors: pricing.colors ?? undefined, quantity: pricing.orderQuantity },
+    pricing.settings,
+  );
+  const evaluation = evaluatePrice(price, pricing.orderQuantity, estimate, pricing.settings);
+  const tone = evaluation.belowCost
+    ? "bg-red-50 text-red-800"
+    : evaluation.belowTarget
+      ? "bg-amber-50 text-amber-900"
+      : "bg-emerald-50 text-emerald-900";
+
+  return (
+    <div className={`mt-2 rounded-lg px-3 py-2 text-xs ${tone}`}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5">
+          <Lightbulb size={14} aria-hidden="true" />
+          Sugerido <strong>{formatCurrency(estimate.suggestedPrice)}</strong>
+          {estimate.setupPerUnit > 0 && <span className="opacity-75">(pocas prendas)</span>}
+        </span>
+        {onUse && price !== estimate.suggestedPrice && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onUse(String(estimate.suggestedPrice))}
+            className="rounded-md bg-white/70 px-2 py-1 font-semibold hover:bg-white"
+          >
+            Usar
+          </button>
+        )}
+      </div>
+      <p className="mt-0.5 opacity-80">
+        {pricing.stitches.toLocaleString("es-CL")} puntadas · costo {formatCurrency(estimate.costPerUnit)} c/u · margen{" "}
+        {Math.round(evaluation.marginPercent)} % · {formatMinutes(estimate.machineMinutes)} de máquina
+        {evaluation.belowCost
+          ? " · bajo el costo"
+          : evaluation.belowTarget
+            ? ` · ${formatCurrency(evaluation.hourlyRevenue)}/h, bajo tu meta`
+            : ""}
       </p>
     </div>
   );

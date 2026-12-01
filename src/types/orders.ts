@@ -437,9 +437,11 @@ export interface OrderFilters {
 
   /** active = pendientes, en producción y listos. */
   statusGroup?: "active";
+  missingDetail?: boolean;
+  noDate?: boolean;
 }
 
 export type OrderStatusCounts = Record<
-  OrderStatus | "ACTIVE" | "ALL" | "TAX_PENDING" | "OVERDUE",
+  OrderStatus | "ACTIVE" | "ALL" | "TAX_PENDING" | "OVERDUE" | "MISSING_DETAIL" | "NO_DATE",
   number
 >;

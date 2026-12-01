@@ -75,18 +75,19 @@ export function OrderDetailHeader({
   const primary: { label: string; onClick: () => void; disabled?: boolean; hint?: string } | null =
     order.status === "QUOTE"
       ? { label: "Aceptar cotización", onClick: () => onChangeStatus("PENDING") }
-      : order.status === "PENDING"
-        ? { label: "Empezar producción", onClick: () => onChangeStatus("IN_PROGRESS") }
-        : order.status === "IN_PROGRESS"
-          ? { label: "Marcar como listo", onClick: () => onChangeStatus("READY") }
-          : order.status === "READY"
-            ? {
-                label: "Marcar como entregado",
-                onClick: () => onChangeStatus("DELIVERED"),
-                disabled: !hasDetail,
-                hint: hasDetail ? undefined : "Registra el detalle del pedido antes de entregarlo",
-              }
-            : null;
+      : !hasDetail && (order.status === "PENDING" || order.status === "IN_PROGRESS")
+        ? // Pedido "sin detalle": al terminar se registran las cantidades y queda listo.
+          { label: "Registrar cantidades y terminar", onClick: () => onChangeStatus("READY") }
+        : order.status === "PENDING"
+          ? { label: "Empezar producción", onClick: () => onChangeStatus("IN_PROGRESS") }
+          : order.status === "IN_PROGRESS"
+            ? { label: "Marcar como listo", onClick: () => onChangeStatus("READY") }
+            : order.status === "READY"
+              ? {
+                  label: hasDetail ? "Entregar y cobrar" : "Registrar cantidades y entregar",
+                  onClick: () => onChangeStatus("DELIVERED"),
+                }
+              : null;
 
   const secondaryActions: DropdownItem[] = [
     { label: "Editar datos del pedido", onClick: onEdit, disabled },

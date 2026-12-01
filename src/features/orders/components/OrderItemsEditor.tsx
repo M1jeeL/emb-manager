@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { useOrderPricing } from "../../../hooks/usePricing";
 import type {
   Garment,
   Logo,
@@ -27,6 +28,8 @@ interface EditorLogo {
   existingId?: string;
   /** Logo del catálogo cuando se agrega uno existente. */
   catalogLogo?: Logo;
+  /** Id del logo del catálogo de un bordado ya guardado. */
+  catalogLogoId?: string;
   /** true cuando el logo se creará junto con el cambio. */
   isNew: boolean;
   name: string;
@@ -71,6 +74,7 @@ function fromOrder(order: OrderDetail): EditorItem[] {
     logos: item.logos.map((logo) => ({
       key: logo.id,
       existingId: logo.id,
+      catalogLogoId: logo.logoId,
       isNew: false,
       name: logo.logoName,
       unitPrice: String(Number(logo.unitPrice)),
@@ -119,10 +123,15 @@ function formatCurrency(value: number) {
 
 interface OrderItemsEditorProps {
   order: OrderDetail;
-  onDone: () => void;
+  /** saved = true cuando se guardaron los cambios. */
+  onDone: (saved: boolean) => void;
+  /** Mensaje destacado arriba del editor (p. ej. qué pasa al guardar). */
+  intro?: string;
+  /** Texto del botón guardar. */
+  saveLabel?: string;
 }
 
-export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
+export function OrderItemsEditor({ order, onDone, intro, saveLabel = "Guardar" }: OrderItemsEditorProps) {
   const toast = useToast();
   const updateItems = useUpdateOrderItems(order.id);
   const createGarment = useCreateGarment();
@@ -132,6 +141,14 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
     return current.length > 0 ? current : [emptyItem()];
   });
   const [reason, setReason] = useState("");
+  const pricing = useOrderPricing(
+    items.flatMap((item) =>
+      item.logos.map((logo) => ({
+        logoId: logo.catalogLogo?.id ?? logo.catalogLogoId,
+        quantity: logo.quantity,
+      })),
+    ),
+  );
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const isQuote = order.status === "QUOTE";
@@ -424,8 +441,8 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
 
     try {
       await updateItems.mutateAsync(buildPayload());
-      toast.success("Prendas actualizadas", "Los totales del pedido se recalcularon.");
-      onDone();
+      if (!intro) toast.success("Prendas actualizadas", "Los totales del pedido se recalcularon.");
+      onDone(true);
     } catch (requestError) {
       const message = getApiErrorMessage(requestError);
       setValidationError(message);
@@ -452,6 +469,10 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
           </span>
         )}
       </div>
+
+      {intro && (
+        <p className="mx-3 mt-3 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900 sm:mx-6 sm:mt-6">{intro}</p>
+      )}
 
       <div className="space-y-4 p-3 sm:p-6">
         {items.map((item, index) => {
@@ -485,6 +506,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
           return (
             <OrderItemCard
               key={item.key}
+              pricing={pricing}
               index={items.length > 1 ? index + 1 : undefined}
               garment={item.garment}
               quantity={item.quantity}
@@ -511,7 +533,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
 
                 return {
                   id: logo.key,
-                  logoId: logo.catalogLogo?.id ?? logo.key,
+                  logoId: logo.catalogLogo?.id ?? logo.catalogLogoId ?? logo.key,
                   name: logo.isNew ? `${logo.name} (nuevo)` : logo.name,
                   unitPrice: logo.unitPrice,
                   catalogPrice: logo.isNew ? undefined : logo.catalogPrice,
@@ -615,7 +637,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
             <div className="flex shrink-0 gap-2">
               <button
                 type="button"
-                onClick={onDone}
+                onClick={() => onDone(false)}
                 disabled={busy}
                 className="rounded-lg border border-slate-300 px-3 py-3 text-sm font-medium text-slate-700 disabled:opacity-50"
               >
@@ -627,7 +649,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
                 disabled={busy}
                 className="rounded-lg bg-slate-900 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {updateItems.isPending ? "Guardando..." : "Guardar"}
+                {updateItems.isPending ? "Guardando..." : saveLabel}
               </button>
             </div>
           </div>
@@ -637,7 +659,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
         <div className="hidden flex-col-reverse gap-2 sm:flex-row sm:justify-end lg:flex">
           <button
             type="button"
-            onClick={onDone}
+            onClick={() => onDone(false)}
             disabled={busy}
             className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
@@ -649,7 +671,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
             disabled={busy}
             className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            {updateItems.isPending ? "Guardando..." : "Guardar prendas"}
+            {updateItems.isPending ? "Guardando..." : saveLabel === "Guardar" ? "Guardar prendas" : saveLabel}
           </button>
         </div>
       </div>

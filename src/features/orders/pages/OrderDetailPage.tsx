@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   useChangeOrderStatus,
   useDeleteOrder,
   useDuplicateOrder,
+  orderKeys,
   useOrder,
   useUpdateOrder,
 } from "../../../hooks/useOrders";
@@ -27,6 +29,7 @@ import { OrderProductionSection } from "../components/OrderProductionSection";
 import { getApiErrorMessage } from "../../../lib/getApiErrorMessage";
 import { useToast } from "../../../components/ui";
 import { OrderPaymentDialog } from "../components/OrderPaymentDialog";
+import { DeliverOrderDialog, type DeliverPayload } from "../components/DeliverOrderDialog";
 import type { PaymentFormData } from "../../payments/schemas/payment.schema";
 import { useCreatePayment } from "../../../hooks/usePayments";
 import { useCreateOrderProduction } from "../../../hooks/useProduction";
@@ -35,6 +38,7 @@ export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
+  const queryClient = useQueryClient();
 
   const createPayment = useCreatePayment();
   const createOrderProduction = useCreateOrderProduction();
@@ -54,6 +58,10 @@ export function OrderDetailPage() {
   const [newStatus, setNewStatus] =
     useState<NonNullable<typeof order>["status"]>("QUOTE");
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [isDeliverOpen, setIsDeliverOpen] = useState(false);
+  const [isFinishing, setIsFinishing] = useState(false);
+  /** Paso que sigue después de registrar las cantidades de un pedido sin detalle. */
+  const [afterItems, setAfterItems] = useState<"READY" | "DELIVERED" | null>(null);
 
   const {
     data: order,
@@ -217,6 +225,61 @@ export function OrderDetailPage() {
     document.querySelector("main")?.scrollTo({ top: 0 });
   }
 
+  /** Entregar y, si corresponde, registrar el pago en el mismo paso. */
+  async function handleDeliver({ payment, notes }: DeliverPayload) {
+    if (!order) return;
+    try {
+      if (payment) {
+        await createPayment.mutateAsync({
+          orderId: order.id,
+          amount: String(payment.amount),
+          method: payment.method,
+        });
+      }
+      await changeStatus.mutateAsync({ status: "DELIVERED", notes });
+      // Evita que una recarga anterior (por el pago) deje el estado viejo en pantalla.
+      await queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) });
+      setIsDeliverOpen(false);
+      toast.success(
+        `Pedido #${order.orderNumber} entregado`,
+        payment
+          ? `Pago de ${new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(payment.amount)} registrado.`
+          : "Quedó registrado en el historial.",
+      );
+    } catch (error) {
+      toast.error("No se pudo completar la entrega", getApiErrorMessage(error));
+    }
+  }
+
+  /**
+   * Pedido sin detalle terminado: con las cantidades ya guardadas, se crea
+   * la producción (máquina y bordador por defecto) y queda listo.
+   */
+  async function finishAfterItems() {
+    if (!order) return;
+    setIsFinishing(true);
+    try {
+      if (order._count.productionJobs === 0) {
+        await createOrderProduction.mutateAsync({
+          orderId: order.id,
+          payload: {
+            machineId: productionDefaults.machineId,
+            employeeId: productionDefaults.employeeId,
+            start: true,
+          },
+        });
+      }
+      await changeStatus.mutateAsync({ status: "READY" });
+      // La creación de producción dispara una recarga que puede llegar después.
+      await queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) });
+      toast.success(`Pedido #${order.orderNumber} listo`, "Cantidades registradas y producción cerrada.");
+    } catch (error) {
+      toast.error("Se guardaron las cantidades, pero no se pudo marcar listo", getApiErrorMessage(error));
+    } finally {
+      setIsFinishing(false);
+    }
+  }
+
   const canEditItems =
     canManage &&
     !order.taxDocumentIssuedAt &&
@@ -281,6 +344,19 @@ export function OrderDetailPage() {
             : undefined
         }
         onChangeStatus={(status) => {
+          // Pedido sin detalle: primero las cantidades, luego listo o entrega.
+          if ((status === "READY" || status === "DELIVERED") && order.items.length === 0 && canEditItems) {
+            setAfterItems(status);
+            setIsEditing(false);
+            openItemsEditor();
+            return;
+          }
+
+          if (status === "DELIVERED") {
+            setIsDeliverOpen(true);
+            return;
+          }
+
           // Empezar producción: un toque si no hay que elegir máquina/bordador.
           if (
             status === "IN_PROGRESS" &&
@@ -307,7 +383,8 @@ export function OrderDetailPage() {
           updateOrder.isPending ||
           changeStatus.isPending ||
           createOrderProduction.isPending ||
-          duplicateOrder.isPending
+          duplicateOrder.isPending ||
+          isFinishing
         }
       />
 
@@ -330,9 +407,24 @@ export function OrderDetailPage() {
       ) : isEditingItems ? (
         <OrderItemsEditor
           order={order}
-          onDone={() => {
+          intro={
+            afterItems === "READY"
+              ? "Ingresa las cantidades finales. Al guardar, el pedido queda listo para entregar."
+              : afterItems === "DELIVERED"
+                ? "Ingresa las cantidades finales. Al guardar, pasas a la entrega y el cobro."
+                : undefined
+          }
+          saveLabel={
+            afterItems === "READY" ? "Guardar y terminar" : afterItems === "DELIVERED" ? "Guardar y entregar" : undefined
+          }
+          onDone={(saved) => {
+            const next = afterItems;
+            setAfterItems(null);
             setIsEditingItems(false);
             document.querySelector("main")?.scrollTo({ top: 0 });
+            if (!saved || !next) return;
+            if (next === "READY") void finishAfterItems();
+            else setIsDeliverOpen(true);
           }}
         />
       ) : (
@@ -434,6 +526,15 @@ export function OrderDetailPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {isDeliverOpen && (
+        <DeliverOrderDialog
+          order={order}
+          loading={createPayment.isPending || changeStatus.isPending}
+          onClose={() => setIsDeliverOpen(false)}
+          onConfirm={handleDeliver}
+        />
       )}
 
       {isPaymentDialogOpen && (

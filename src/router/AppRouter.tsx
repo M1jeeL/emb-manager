@@ -23,6 +23,7 @@ import { ReportsPage } from "../features/dashboard/pages/ReportsPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { RoleRoute } from "../auth/RoleRoute";
 import { BillingPage } from "../features/billing/pages/BillingPage";
+import { QuoteCalculatorPage } from "../features/quote/QuoteCalculatorPage";
 import { BillingIssuePage } from "../features/billing/pages/BillingIssuePage";
 
 export function AppRouter() {
@@ -50,6 +51,7 @@ export function AppRouter() {
           <Route path="/employees" element={<EmployeesPage />} />
           <Route path="/machines" element={<MachinesPage />} />
           <Route path="/payments" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><PaymentsPage /></RoleRoute>} />
+          <Route path="/quote" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><QuoteCalculatorPage /></RoleRoute>} />
           <Route path="/billing" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><BillingPage /></RoleRoute>} />
           <Route path="/billing/issue" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><BillingIssuePage /></RoleRoute>} />
           <Route path="/reports" element={<RoleRoute allowed={["OWNER", "ADMIN", "MANAGER"]} fallback="/production"><ReportsPage /></RoleRoute>} />

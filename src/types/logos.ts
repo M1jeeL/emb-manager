@@ -16,6 +16,8 @@ export interface Logo {
     id: string;
     name: string;
   } | null;
+  /** Versión vigente (solo en el listado): puntadas y colores. */
+  versions?: Array<{ version: number; stitchCount: number | null; colorCount?: number | null }>;
 }
 
 export interface LogoDetail extends Logo {
@@ -51,6 +53,8 @@ export interface CreateLogoPayload {
   description?: string;
   customerId?: string;
   currentPrice?: string;
+  stitchCount?: number;
+  colorCount?: number;
 }
 
 export type UpdateLogoPayload = Partial<CreateLogoPayload> & {
@@ -65,6 +69,7 @@ export interface LogoVersion {
   widthMm: string | null;
   heightMm: string | null;
   stitchCount: number | null;
+  colorCount?: number | null;
 
   notes: string | null;
 
@@ -101,6 +106,7 @@ export interface CreateLogoVersionPayload {
   widthMm?: string;
   heightMm?: string;
   stitchCount?: number;
+  colorCount?: number;
   notes?: string;
 }
 export interface CreateLogoFilePayload {
@@ -120,5 +126,6 @@ export interface UpdateLogoVersionPayload {
   widthMm?: string;
   heightMm?: string;
   stitchCount?: number;
+  colorCount?: number;
   notes?: string;
 }

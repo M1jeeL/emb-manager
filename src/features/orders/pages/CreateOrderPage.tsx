@@ -1,4 +1,7 @@
 import { useMemo, useState } from "react";
+import { PromisedDateField } from "../components/PromisedDateField";
+import { useOrderPricing } from "../../../hooks/usePricing";
+import { defaultDeliveryDate } from "../../../lib/deliveryDates";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useCreateGarment } from "../../../hooks/useGarments";
@@ -71,7 +74,7 @@ function createEmptyOrder(): OrderBuilderState {
 
     status: "QUOTE",
 
-    promisedAt: "",
+    promisedAt: defaultDeliveryDate(),
     discount: "0",
     notes: "",
 
@@ -170,6 +173,11 @@ export function CreateOrderPage() {
   const createGarment = useCreateGarment();
 
   const [order, setOrder] = useState<OrderBuilderState>(createEmptyOrder);
+  const pricing = useOrderPricing(
+    order.items.flatMap((item) =>
+      item.logos.map((logo) => ({ logoId: logo.logo?.id, quantity: logo.quantity })),
+    ),
+  );
 
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -926,21 +934,11 @@ export function CreateOrderPage() {
             </select>
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
-              Fecha prometida
-            </label>
-
-            <input
-              type="date"
+          <div className="md:col-span-3 md:row-start-2">
+            <PromisedDateField
               value={order.promisedAt}
-              onChange={(event) =>
-                updateOrder({
-                  promisedAt: event.target.value,
-                })
-              }
+              onChange={(value) => updateOrder({ promisedAt: value })}
               disabled={isSubmitting}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 outline-none focus:border-indigo-500 disabled:bg-slate-100"
             />
           </div>
 
@@ -1108,6 +1106,7 @@ export function CreateOrderPage() {
             return (
               <OrderItemCard
                 key={item.id}
+                pricing={pricing}
                 index={order.items.length > 1 ? itemIndex + 1 : undefined}
                 garment={item.garment}
                 quantity={item.quantity}

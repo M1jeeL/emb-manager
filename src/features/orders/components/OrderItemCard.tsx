@@ -7,6 +7,7 @@ import type { OrderBuilderItem } from "../types/create-order";
 import { QuantityStepper } from "../../../components/ui/QuantityStepper";
 import { OrderLogoSelector } from "./OrderLogoSelector";
 import { OrderItemLogoRow } from "./OrderItemLogoRow";
+import type { OrderPricingContext } from "../../../hooks/usePricing";
 
 export interface OrderBuilderLogo {
   id: string;
@@ -27,6 +28,9 @@ export interface OrderBuilderLogo {
 }
 
 interface OrderItemCardProps {
+  /** Datos para el precio sugerido de cada bordado. */
+  pricing?: OrderPricingContext;
+
   garment: Garment;
 
   quantity: number;
@@ -80,6 +84,7 @@ function formatCurrency(value: number) {
 }
 
 export function OrderItemCard({
+  pricing,
   garment,
   quantity,
   description,
@@ -255,6 +260,16 @@ export function OrderItemCard({
               onPriceChange={onLogoPriceChange ? (price) => onLogoPriceChange(logo.id, price) : undefined}
               onRemove={() => onRemoveLogo(logo.id)}
               disabled={disabled}
+              pricing={
+                pricing
+                  ? {
+                      settings: pricing.settings,
+                      stitches: pricing.specs.get(logo.logoId)?.stitches ?? null,
+                      colors: pricing.specs.get(logo.logoId)?.colors ?? null,
+                      orderQuantity: pricing.totals.get(logo.logoId) ?? logo.quantity,
+                    }
+                  : undefined
+              }
             />
           ))}
         </div>

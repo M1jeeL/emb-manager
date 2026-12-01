@@ -53,6 +53,13 @@ export const logosApi = {
     return apiRequest<LogoDetail>(`/logos/${id}`);
   },
 
+  /** Puntadas y colores vigentes de varios logos. */
+  specs(ids: string[]) {
+    return apiRequest<Array<{ id: string; stitchCount: number | null; colorCount: number | null }>>(
+      `/logos/specs?ids=${ids.map(encodeURIComponent).join(",")}`,
+    );
+  },
+
   create(payload: CreateLogoPayload) {
     return apiRequest<Logo>("/logos", {
       method: "POST",
