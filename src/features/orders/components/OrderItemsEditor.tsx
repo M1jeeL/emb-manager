@@ -216,10 +216,12 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
           ? {
               ...item,
               quantity,
-              // Ningún bordado puede quedar en más prendas que las del ítem.
-              logos: item.logos.map((logo) =>
-                logo.quantity > quantity ? { ...logo, quantity } : logo,
-              ),
+              // Bordados en todas las prendas siguen la cantidad; el resto se recorta.
+              logos: item.logos.map((logo) => ({
+                ...logo,
+                quantity:
+                  logo.quantity === item.quantity ? quantity : Math.min(logo.quantity, quantity),
+              })),
             }
           : item,
       ),
@@ -435,7 +437,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
 
   return (
     <section className="rounded-2xl border border-indigo-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-2 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <h2 className="font-semibold text-slate-900">
             {completingDetail ? "Registrar detalle del pedido" : "Editar prendas y precios"}
@@ -451,7 +453,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
         )}
       </div>
 
-      <div className="space-y-4 p-5 sm:p-6">
+      <div className="space-y-4 p-3 sm:p-6">
         {items.map((item, index) => {
           const itemAssigned = item.existingId ? assigned.byItem.get(item.existingId) ?? 0 : 0;
           const hasProduction = itemAssigned > 0;
@@ -483,6 +485,7 @@ export function OrderItemsEditor({ order, onDone }: OrderItemsEditorProps) {
           return (
             <OrderItemCard
               key={item.key}
+              index={items.length > 1 ? index + 1 : undefined}
               garment={item.garment}
               quantity={item.quantity}
               description={item.description}

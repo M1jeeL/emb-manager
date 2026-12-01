@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FileCheck2, FileClock } from "lucide-react";
+import { ChevronRight, FileCheck2, FileClock } from "lucide-react";
 
 import type { OrderDetail } from "../../../types";
 import { useUpdateOrder, useUpdateTaxDocument } from "../../../hooks/useOrders";
@@ -199,6 +199,20 @@ export function OrderTaxDocumentCard({ order, canManage }: OrderTaxDocumentCardP
                 <FileClock size={18} aria-hidden="true" />
                 Pendiente de emitir en el SII
               </p>
+              <Link
+                to={`/billing/issue?orderIds=${order.id}`}
+                className="flex items-center justify-between gap-2 rounded-lg bg-amber-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+              >
+                Preparar ficha para el SII
+                <ChevronRight size={16} aria-hidden="true" />
+              </Link>
+              <Link
+                to={`/billing?customerId=${order.customer.id}`}
+                className="block text-xs font-medium text-amber-900 underline"
+              >
+                Facturar junto con otros pedidos de este cliente
+              </Link>
+              <p className="pt-1 text-xs text-amber-800">¿Ya lo emitiste? Anota el folio:</p>
               <div className="flex gap-2">
                 <input
                   value={folio}
@@ -213,7 +227,7 @@ export function OrderTaxDocumentCard({ order, canManage }: OrderTaxDocumentCardP
                   type="button"
                   onClick={() => setIssued(true)}
                   disabled={updateTaxDocument.isPending || missingTaxId}
-                  className="shrink-0 rounded-lg bg-amber-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                  className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2.5 text-sm font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
                 >
                   Marcar emitida
                 </button>

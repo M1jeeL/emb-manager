@@ -5,6 +5,7 @@ import {
   Factory,
   LayoutDashboard,
   Palette,
+  ReceiptText,
   Settings,
   Shirt,
   UserCog,
@@ -60,6 +61,7 @@ export const navigation: NavigationSection[] = [
   {
     title: "Administración",
     items: [
+      { label: "Facturación", path: "/billing", icon: ReceiptText, roles: MANAGEMENT },
       { label: "Pagos", path: "/payments", icon: Wallet, roles: MANAGEMENT },
       { label: "Reportes", path: "/reports", icon: ChartColumn, roles: MANAGEMENT },
       { label: "Configuración", path: "/settings", icon: Settings, roles: ["OWNER", "ADMIN"] },

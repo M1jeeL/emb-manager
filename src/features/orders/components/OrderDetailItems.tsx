@@ -44,7 +44,7 @@ export function OrderDetailItems({ order, onEdit }: OrderDetailItemsProps) {
         </div>
       </div>
 
-      <div className="space-y-3 p-5 sm:p-6">
+      <div className="space-y-3 p-3 sm:p-6">
         {order.items.length === 0 ? (
           <div className="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-4 py-8 text-center text-sm text-amber-900">
             <p className="font-semibold">Pedido sin detalle</p>

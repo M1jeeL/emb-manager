@@ -61,7 +61,7 @@ export function OrderStatusDialog({
               >
                 {newStatus === "PENDING" && "¿Desea aceptar la cotización?"}
                 {newStatus === "IN_PROGRESS" && "¿Desea iniciar la producción?"}
-                {newStatus === "READY" && "¿Desea marcar como listo?"}
+                {newStatus === "READY" && "¿Marcar como listo? Los trabajos de producción abiertos se cerrarán como completados."}
                 {newStatus === "DELIVERED" && "¿Desea marcar como entregado?"}
                 {newStatus === "CANCELLED" && "¿Desea cancelar el pedido?"}
               </h2>

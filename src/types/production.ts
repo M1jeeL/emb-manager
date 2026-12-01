@@ -146,6 +146,8 @@ export interface CreateOrderProductionPayload {
   machineId?: string;
   employeeId?: string;
   notes?: string;
+  /** Crea los trabajos ya iniciados (en máquina). */
+  start?: boolean;
 }
 
 export interface CreateOrderProductionResponse {
@@ -171,6 +173,8 @@ export interface CreateOrderProductionPayload {
   machineId?: string;
   employeeId?: string;
   notes?: string;
+  /** Crea los trabajos ya iniciados (en máquina). */
+  start?: boolean;
 }
 
 export interface CreateOrderProductionResponse {

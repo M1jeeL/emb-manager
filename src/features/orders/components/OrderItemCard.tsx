@@ -1,6 +1,10 @@
+import { useState } from "react";
+import { ChevronDown, Trash2 } from "lucide-react";
+
 import type { Garment, Logo } from "../../../types";
 import type { OrderBuilderItem } from "../types/create-order";
 
+import { QuantityStepper } from "../../../components/ui/QuantityStepper";
 import { OrderLogoSelector } from "./OrderLogoSelector";
 import { OrderItemLogoRow } from "./OrderItemLogoRow";
 
@@ -61,6 +65,9 @@ interface OrderItemCardProps {
   /** Aviso mostrado bajo el nombre de la prenda. */
   notice?: string;
 
+  /** Número de la prenda dentro del pedido. */
+  index?: number;
+
   disabled?: boolean;
 }
 
@@ -93,9 +100,14 @@ export function OrderItemCard({
   removable = true,
   minQuantity = 1,
   notice,
+  index,
   disabled = false,
 }: OrderItemCardProps) {
-  const logosSubtotal = logos.reduce(
+  const [showInstructions, setShowInstructions] = useState(
+    Boolean(description.trim() || notes.trim()),
+  );
+
+  const subtotal = logos.reduce(
     (total, logo) => total + (Number(logo.unitPrice) || 0) * logo.quantity,
     0,
   );
@@ -106,159 +118,145 @@ export function OrderItemCard({
     ...logos.map((logo) => logo.minQuantity ?? 1),
   );
 
-  const subtotal = logosSubtotal;
-
-  function decreaseQuantity() {
-    if (quantity <= effectiveMinQuantity) return;
-
-    const nextQuantity = quantity - 1;
-
-    onQuantityChange(nextQuantity);
-
-    logos.forEach((logo) => {
-      if (logo.quantity > nextQuantity) {
-        onLogoQuantityChange(logo.id, nextQuantity);
-      }
-    });
-  }
-
-  function increaseQuantity() {
-    onQuantityChange(quantity + 1);
-  }
-
   const selectedLogoIds = logos.map((logo) => logo.logoId);
+  const inputClass =
+    "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-normal text-slate-900 sm:text-sm";
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-200 p-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900">
-              {garment.name}
-            </h3>
-
-            {garment.description && (
-              <p className="mt-1 text-sm text-slate-500">
-                {garment.description}
-              </p>
+      {/* Prenda y cantidad */}
+      <div className="border-b border-slate-100 p-3 sm:p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {index !== undefined && (
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Prenda {index}</p>
             )}
-
-            {notice && (
-              <p className="mt-1 text-xs font-medium text-indigo-700">{notice}</p>
-            )}
+            <h3 className="truncate text-base font-semibold text-slate-900">{garment.name}</h3>
+            {garment.description && <p className="text-sm text-slate-500">{garment.description}</p>}
+            {notice && <p className="mt-1 text-xs font-medium text-indigo-700">{notice}</p>}
           </div>
 
           <button
             type="button"
             disabled={disabled || !removable}
-            title={removable ? undefined : "No se puede eliminar: ya tiene producción asignada"}
+            title={removable ? "Quitar prenda" : "No se puede quitar: ya tiene producción asignada"}
+            aria-label={`Quitar ${garment.name}`}
             onClick={onRemove}
-            className="rounded-md px-2 py-1 text-sm text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+            className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30"
           >
-            Eliminar
+            <Trash2 size={17} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm font-medium text-slate-700">Cantidad</span>
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-slate-700">Cantidad de prendas</span>
+          <QuantityStepper
+            value={quantity}
+            onChange={onQuantityChange}
+            min={effectiveMinQuantity}
+            disabled={disabled}
+            label={`Cantidad de ${garment.name}`}
+          />
+        </div>
 
-          <div className="flex items-center rounded-lg border border-slate-200">
-            <button
-              type="button"
-              disabled={disabled || quantity <= effectiveMinQuantity}
-              onClick={decreaseQuantity}
-              className="px-3 py-1.5 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              −
-            </button>
-
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label className="text-xs font-medium text-slate-600">
+            Talla
             <input
-              type="text"
-              value={quantity}
-              onChange={(e) => onQuantityChange(Number(e.target.value))}
-              inputMode="numeric"
-              aria-label={`Cantidad de ${garment.name}`}
-              className="w-16 text-center text-sm font-semibold text-slate-900"
-            />
-
-            <button
-              type="button"
+              value={size}
+              onChange={(event) => onDetailsChange({ size: event.target.value })}
               disabled={disabled}
-              onClick={increaseQuantity}
-              className="px-3 py-1.5 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              +
-            </button>
-          </div>
+              className={inputClass}
+              placeholder="M, 10, única"
+            />
+          </label>
+          <label className="text-xs font-medium text-slate-600">
+            Color
+            <input
+              value={color}
+              onChange={(event) => onDetailsChange({ color: event.target.value })}
+              disabled={disabled}
+              className={inputClass}
+              placeholder="Azul marino"
+            />
+          </label>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {([ ["size", "Talla"], ["color", "Color"] ] as const).map(([key, label]) => (
-            <label key={key} className="text-xs font-medium text-slate-600">
-              {label}
-              <input value={key === "size" ? size : color} onChange={(event) => onDetailsChange({ [key]: event.target.value })} disabled={disabled} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder={key === "size" ? "Ej. M, 10, único" : "Ej. azul marino"} />
+
+        {showInstructions ? (
+          <div className="mt-3 space-y-3">
+            <label className="block text-xs font-medium text-slate-600">
+              Descripción e instrucciones
+              <textarea
+                value={description}
+                onChange={(event) => onDetailsChange({ description: event.target.value })}
+                disabled={disabled}
+                rows={2}
+                className={inputClass}
+                placeholder="Material, personalización o instrucciones para producción"
+              />
             </label>
-          ))}
-          <label className="col-span-2 text-xs font-medium text-slate-600">
-            Descripción e instrucciones de la prenda
-            <textarea value={description} onChange={(event) => onDetailsChange({ description: event.target.value })} disabled={disabled} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder="Material, personalización o instrucciones para producción" />
-          </label>
-          <label className="col-span-2 text-xs font-medium text-slate-600">
-            Notas de preparación
-            <textarea value={notes} onChange={(event) => onDetailsChange({ notes: event.target.value })} disabled={disabled} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900" placeholder="Separación por tallas, entrega parcial, cuidado especial..." />
-          </label>
-        </div>
+            <label className="block text-xs font-medium text-slate-600">
+              Notas de preparación
+              <textarea
+                value={notes}
+                onChange={(event) => onDetailsChange({ notes: event.target.value })}
+                disabled={disabled}
+                rows={2}
+                className={inputClass}
+                placeholder="Separación por tallas, entrega parcial, cuidado especial…"
+              />
+            </label>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowInstructions(true)}
+            className="mt-3 flex items-center gap-1 text-sm font-medium text-indigo-600 hover:text-indigo-800"
+          >
+            <ChevronDown size={16} aria-hidden="true" />
+            Agregar instrucciones o notas
+          </button>
+        )}
       </div>
 
-      <div className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h4 className="text-sm font-semibold text-slate-800">Bordados</h4>
-
-            <p className="mt-0.5 text-xs text-slate-500">
-              Agrega los bordados que llevará esta prenda.
-            </p>
-          </div>
-
+      {/* Bordados */}
+      <div className="p-3 sm:p-4">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h4 className="text-sm font-semibold text-slate-800">Bordados</h4>
           <span className="shrink-0 whitespace-nowrap text-xs text-slate-500">
             {logos.length} {logos.length === 1 ? "bordado" : "bordados"}
           </span>
         </div>
 
         <div className="space-y-2">
-          {logos.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-700">
-              Esta prenda todavía no tiene ningún bordado.
-            </div>
-          ) : (
-            logos.map((logo) => (
-              <OrderItemLogoRow
-                key={logo.id}
-                logo={{
-                  id: logo.id,
-                  name: logo.name,
-                  unitPrice: logo.unitPrice,
-                  quantity: logo.quantity,
-                  placement: logo.placement,
-                }}
-                maxQuantity={quantity}
-                minQuantity={logo.minQuantity}
-                catalogPrice={logo.catalogPrice}
-                lockedHint={logo.lockedHint}
-                removable={logo.removable ?? true}
-                onQuantityChange={(nextQuantity) =>
-                  onLogoQuantityChange(logo.id, nextQuantity)
-                }
-                onPlacementChange={(placement) => onLogoPlacementChange(logo.id, placement)}
-                onPriceChange={
-                  onLogoPriceChange
-                    ? (price) => onLogoPriceChange(logo.id, price)
-                    : undefined
-                }
-                onRemove={() => onRemoveLogo(logo.id)}
-                disabled={disabled}
-              />
-            ))
+          {logos.length === 0 && (
+            <p className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              Agrega al menos un bordado a esta prenda.
+            </p>
           )}
+
+          {logos.map((logo) => (
+            <OrderItemLogoRow
+              key={logo.id}
+              logo={{
+                id: logo.id,
+                name: logo.name,
+                unitPrice: logo.unitPrice,
+                quantity: logo.quantity,
+                placement: logo.placement,
+              }}
+              maxQuantity={quantity}
+              minQuantity={logo.minQuantity}
+              catalogPrice={logo.catalogPrice}
+              lockedHint={logo.lockedHint}
+              removable={logo.removable ?? true}
+              onQuantityChange={(nextQuantity) => onLogoQuantityChange(logo.id, nextQuantity)}
+              onPlacementChange={(placement) => onLogoPlacementChange(logo.id, placement)}
+              onPriceChange={onLogoPriceChange ? (price) => onLogoPriceChange(logo.id, price) : undefined}
+              onRemove={() => onRemoveLogo(logo.id)}
+              disabled={disabled}
+            />
+          ))}
         </div>
 
         <div className="mt-3">
@@ -272,14 +270,9 @@ export function OrderItemCard({
           />
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4">
-          <span className="text-sm font-medium text-slate-600">
-            Subtotal de la prenda
-          </span>
-
-          <span className="text-base font-bold text-slate-900">
-            {formatCurrency(subtotal)}
-          </span>
+        <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3">
+          <span className="text-sm font-medium text-slate-600">Subtotal de la prenda</span>
+          <span className="text-base font-bold text-slate-900">{formatCurrency(subtotal)}</span>
         </div>
       </div>
     </div>

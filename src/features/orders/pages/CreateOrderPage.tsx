@@ -362,9 +362,24 @@ export function CreateOrderPage() {
       return;
     }
 
-    updateItem(itemId, {
-      quantity,
-    });
+    // Los bordados que iban en todas las prendas siguen la nueva cantidad;
+    // los que iban solo en algunas se recortan si quedan por encima.
+    setOrder((current) => ({
+      ...current,
+      items: current.items.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              quantity,
+              logos: item.logos.map((logo) => ({
+                ...logo,
+                quantity:
+                  logo.quantity === item.quantity ? quantity : Math.min(logo.quantity, quantity),
+              })),
+            }
+          : item,
+      ),
+    }));
 
     setValidationError(null);
   }
@@ -1029,6 +1044,11 @@ export function CreateOrderPage() {
 
         {withoutDetail ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            {order.items.some((item) => item.garment) && (
+              <p className="mb-2 font-semibold">
+                Las prendas que ya ingresaste no se guardarán. Desmarca la opción si quieres conservarlas.
+              </p>
+            )}
             Se creará como <strong>pedido pendiente</strong> con total $0. Describe en las{" "}
             <strong>notas del pedido</strong> lo que trajo el cliente (por ejemplo: "aprox. 40
             poleras, logo pecho izquierdo"). No podrá marcarse como entregado hasta registrar el
@@ -1037,7 +1057,7 @@ export function CreateOrderPage() {
         ) : (
         <>
         <div className="space-y-4">
-          {order.items.map((item) => {
+          {order.items.map((item, itemIndex) => {
             /*
              * Mientras el item todavía no tenga
              * una prenda seleccionada mostramos el
@@ -1047,9 +1067,9 @@ export function CreateOrderPage() {
               return (
                 <div
                   key={item.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+                  className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5"
                 >
-                  <div className="mb-4 flex items-center justify-between">
+                  <div className="mb-3 flex items-center justify-between">
                     <div>
                       <h3 className="text-base font-semibold text-slate-900">
                         Prenda
@@ -1081,43 +1101,6 @@ export function CreateOrderPage() {
                     disabled={isSubmitting}
                   />
 
-                  <div className="mt-5 grid gap-5 md:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
-                        Descripción
-                      </label>
-
-                      <input
-                        value={item.description}
-                        onChange={(event) =>
-                          updateItem(item.id, {
-                            description: event.target.value,
-                          })
-                        }
-                        disabled={isSubmitting}
-                        className="w-full rounded-lg border border-slate-300 px-4 py-2.5 outline-none focus:border-indigo-500 disabled:bg-slate-100"
-                        placeholder="Ej. Polar corporativo"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1 block text-sm font-medium text-slate-700">
-                        Notas
-                      </label>
-
-                      <input
-                        value={item.notes}
-                        onChange={(event) =>
-                          updateItem(item.id, {
-                            notes: event.target.value,
-                          })
-                        }
-                        disabled={isSubmitting}
-                        className="w-full rounded-lg border border-slate-300 px-4 py-2.5 outline-none focus:border-indigo-500 disabled:bg-slate-100"
-                        placeholder="Indicaciones..."
-                      />
-                    </div>
-                  </div>
                 </div>
               );
             }
@@ -1125,6 +1108,7 @@ export function CreateOrderPage() {
             return (
               <OrderItemCard
                 key={item.id}
+                index={order.items.length > 1 ? itemIndex + 1 : undefined}
                 garment={item.garment}
                 quantity={item.quantity}
                 description={item.description}
@@ -1174,19 +1158,14 @@ export function CreateOrderPage() {
       ====================================================== */}
 
       <OrderSummary
-        itemCount={itemCount}
-        garmentCount={garmentCount}
-        subtotal={subtotal}
-        discount={discount}
-        total={total}
+        itemCount={withoutDetail ? 0 : itemCount}
+        garmentCount={withoutDetail ? 0 : garmentCount}
+        subtotal={withoutDetail ? 0 : subtotal}
+        discount={withoutDetail ? 0 : discount}
+        total={withoutDetail ? 0 : total}
         taxDocumentType={order.taxDocumentType}
-        taxAmount={taxTotals.tax}
+        taxAmount={withoutDetail ? 0 : taxTotals.tax}
         status={order.status}
-        onStatusChange={(status) => {
-          if (status === "QUOTE" || status === "PENDING") {
-            updateOrder({ status });
-          }
-        }}
         disabled={isSubmitting}
       />
 

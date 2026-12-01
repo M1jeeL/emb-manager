@@ -47,6 +47,18 @@ export function useOrders(filters: OrderFilters = {}) {
 }
 
 /* ============================================================
+ * COUNTS (pestañas)
+ * ============================================================ */
+
+export function useOrderCounts() {
+  return useQuery({
+    queryKey: [...orderKeys.lists(), "counts"],
+    queryFn: () => ordersApi.counts(),
+    staleTime: 15_000,
+  });
+}
+
+/* ============================================================
  * FIND ONE
  * ============================================================ */
 

@@ -15,3 +15,4 @@ export type * from "./production";
 export type * from "./payments";
 
 export type * from "./dashboard";
+export type * from "./billing";

@@ -172,7 +172,7 @@ function TodayActions({ data }: { data: DashboardSummary }) {
     { label: "Vencen en 3 días", value: t.atRisk, to: "/orders?deadline=soon", icon: <AlarmClock size={18} />, tone: "neutral" },
     { label: "Listos para entregar", value: t.readyToDeliver, to: "/orders?status=READY", icon: <PackageCheck size={18} />, tone: "neutral" },
     { label: "Cotizaciones sin respuesta", value: t.staleQuotes, to: `/orders?status=QUOTE&orderedTo=${threeDaysAgo()}`, icon: <MessageSquareQuote size={18} />, tone: "neutral" },
-    { label: "Documentos por emitir", value: t.taxPending, to: "/orders?taxPending=true", icon: <FileClock size={18} />, tone: t.taxPending ? "warning" : "neutral" },
+    { label: "Documentos por emitir", value: t.taxPending, to: "/billing", icon: <FileClock size={18} />, tone: t.taxPending ? "warning" : "neutral" },
   ];
 
   const allClear = actions.every((action) => action.value === 0);

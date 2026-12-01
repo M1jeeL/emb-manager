@@ -11,6 +11,8 @@ import {
 import { useAuth } from "../../../auth/AuthContext";
 import { OrderItemsEditor } from "../components/OrderItemsEditor";
 import { OrderTaxDocumentCard } from "../components/OrderTaxDocumentCard";
+import { StartProductionSheet } from "../components/StartProductionSheet";
+import { rememberAssignment, useProductionDefaults } from "../../../hooks/useProductionDefaults";
 
 import { OrderDetailEditForm } from "../components/OrderDetailEditForm";
 import { OrderDetailHeader } from "../components/OrderDetailHeader";
@@ -43,6 +45,8 @@ export function OrderDetailPage() {
     user?.role === "OWNER" || user?.role === "ADMIN" || user?.role === "MANAGER";
   const duplicateOrder = useDuplicateOrder();
   const deleteOrder = useDeleteOrder();
+  const productionDefaults = useProductionDefaults();
+  const [isStartOpen, setIsStartOpen] = useState(false);
   const canDelete = user?.role === "OWNER" || user?.role === "ADMIN";
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
@@ -173,6 +177,29 @@ export function OrderDetailPage() {
     }
   }
 
+  /** Crea la producción del pedido ya iniciada, con máquina y bordador. */
+  async function startProduction(assignment: { machineId?: string; employeeId?: string }) {
+    if (!order) return;
+
+    try {
+      rememberAssignment(assignment);
+      const result = await createOrderProduction.mutateAsync({
+        orderId: order.id,
+        payload: { ...assignment, start: true },
+      });
+      const machine = productionDefaults.machines.find((item) => item.id === assignment.machineId)?.label;
+      const employee = productionDefaults.employees.find((item) => item.id === assignment.employeeId)?.label;
+      setIsStartOpen(false);
+      toast.success(
+        "En producción",
+        [machine, employee].filter(Boolean).join(" · ") ||
+          `Se iniciaron ${result.createdCount} trabajos.`,
+      );
+    } catch (error) {
+      toast.error("No se pudo iniciar la producción", getApiErrorMessage(error));
+    }
+  }
+
   async function handleDelete() {
     if (!order) return;
 
@@ -183,6 +210,11 @@ export function OrderDetailPage() {
     } catch (error) {
       toast.error("No se pudo eliminar", getApiErrorMessage(error));
     }
+  }
+
+  function openItemsEditor() {
+    setIsEditingItems(true);
+    document.querySelector("main")?.scrollTo({ top: 0 });
   }
 
   const canEditItems =
@@ -249,6 +281,24 @@ export function OrderDetailPage() {
             : undefined
         }
         onChangeStatus={(status) => {
+          // Empezar producción: un toque si no hay que elegir máquina/bordador.
+          if (
+            status === "IN_PROGRESS" &&
+            order.status === "PENDING" &&
+            order._count.productionJobs === 0 &&
+            order.items.length > 0
+          ) {
+            if (!productionDefaults.needsChoice && !productionDefaults.loading) {
+              void startProduction({
+                machineId: productionDefaults.machineId,
+                employeeId: productionDefaults.employeeId,
+              });
+            } else {
+              setIsStartOpen(true);
+            }
+            return;
+          }
+
           setNewStatus(status);
           setIsStatusDialogOpen(true);
         }}
@@ -278,29 +328,38 @@ export function OrderDetailPage() {
           onSubmit={handleUpdateOrder}
         />
       ) : isEditingItems ? (
-        <OrderItemsEditor order={order} onDone={() => setIsEditingItems(false)} />
+        <OrderItemsEditor
+          order={order}
+          onDone={() => {
+            setIsEditingItems(false);
+            document.querySelector("main")?.scrollTo({ top: 0 });
+          }}
+        />
       ) : (
         <>
-          {order.items.length === 0 && order.status !== "CANCELLED" && (
-            <OrderDetailItems
-              order={order}
-              onEdit={canEditItems ? () => setIsEditingItems(true) : undefined}
-            />
-          )}
-          {order.items.length > 0 && <OrderProductionSection order={order} />}
+          {/* Celular: prendas y montos primero; luego producción y cliente. */}
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="space-y-6">
-              <OrderDetailInfo order={order} />
-              {order.items.length > 0 && (
+              {(order.items.length > 0 || order.status !== "CANCELLED") && (
                 <OrderDetailItems
                   order={order}
-                  onEdit={canEditItems ? () => setIsEditingItems(true) : undefined}
+                  onEdit={canEditItems ? openItemsEditor : undefined}
                 />
               )}
+
+              <div className="lg:hidden">
+                <OrderDetailSummary order={order} />
+              </div>
+
+              {order.items.length > 0 && <OrderProductionSection order={order} />}
+
+              <OrderDetailInfo order={order} />
             </div>
 
             <div className="space-y-6">
-              <OrderDetailSummary order={order} />
+              <div className="hidden lg:block">
+                <OrderDetailSummary order={order} />
+              </div>
 
               <OrderTaxDocumentCard order={order} canManage={canManage} />
 
@@ -320,6 +379,17 @@ export function OrderDetailPage() {
           loading={changeStatus.isPending || createOrderProduction.isPending}
           onClose={() => setIsStatusDialogOpen(false)}
           onConfirm={handleChangeStatus}
+        />
+      )}
+
+      {isStartOpen && (
+        <StartProductionSheet
+          orderNumber={order.orderNumber}
+          units={order.items.reduce((sum, item) => sum + item.quantity, 0)}
+          defaults={productionDefaults}
+          loading={createOrderProduction.isPending}
+          onClose={() => setIsStartOpen(false)}
+          onStart={startProduction}
         />
       )}
 

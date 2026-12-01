@@ -1,221 +1,168 @@
-import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronRight, ReceiptText, Search, SlidersHorizontal, X } from "lucide-react";
 
 import { useCustomer } from "../../../hooks/useCustomers";
-import { useOrders } from "../../../hooks/useOrders";
+import { useOrderCounts, useOrders } from "../../../hooks/useOrders";
 
 import type {
-  Customer,
+  OrderStatusCounts,
   OrderFilters as OrderFiltersType,
+  OrderStatus,
+  PaymentStatus,
 } from "../../../types";
 
 import { Button } from "../../../components/ui";
 import { getApiErrorMessage } from "../../../lib/getApiErrorMessage";
 
-import { OrderFilters } from "../components/OrderFilters";
 import { OrdersList } from "../components/OrdersList";
 
-function parsePage(value: string | null) {
-  if (!value) {
-    return 1;
-  }
+/* ============================================================
+ * PESTAÑAS
+ * ============================================================ */
 
-  const parsed = Number(value);
+type Tab = "active" | OrderStatus | "all" | "tax";
 
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
-}
-
-function parseLimit(value: string | null) {
-  if (!value) {
-    return 20;
-  }
-
-  const parsed = Number(value);
-
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return 20;
-  }
-
-  return Math.min(parsed, 100);
-}
-
-function parseOrderNumber(value: string | null) {
-  if (!value) {
-    return undefined;
-  }
-
-  const parsed = Number(value);
-
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : undefined;
-}
-
-const QUICK_STATUSES: Array<{ label: string; value: OrderFiltersType["status"] }> = [
-  { label: "Todos", value: undefined },
-  { label: "Cotizaciones", value: "QUOTE" },
-  { label: "Pendientes", value: "PENDING" },
-  { label: "En producción", value: "IN_PROGRESS" },
-  { label: "Listos", value: "READY" },
-  { label: "Entregados", value: "DELIVERED" },
+const TABS: Array<{ value: Tab; label: string; count: keyof OrderStatusCounts; tone?: "amber" }> = [
+  { value: "active", label: "En curso", count: "ACTIVE" },
+  { value: "PENDING", label: "Pendientes", count: "PENDING" },
+  { value: "IN_PROGRESS", label: "En producción", count: "IN_PROGRESS" },
+  { value: "READY", label: "Listos", count: "READY" },
+  { value: "QUOTE", label: "Cotizaciones", count: "QUOTE" },
+  { value: "DELIVERED", label: "Entregados", count: "DELIVERED" },
+  { value: "CANCELLED", label: "Cancelados", count: "CANCELLED" },
+  { value: "all", label: "Todos", count: "ALL" },
+  { value: "tax", label: "Docs. por emitir", count: "TAX_PENDING", tone: "amber" },
 ];
+
+const TAB_VALUES = new Set<string>(TABS.map((tab) => tab.value));
+
+const PAYMENT_OPTIONS: Array<{ value: PaymentStatus | ""; label: string }> = [
+  { value: "", label: "Todos" },
+  { value: "UNPAID", label: "Sin pagar" },
+  { value: "PARTIAL", label: "Pago parcial" },
+  { value: "PAID", label: "Pagado" },
+];
+
+const DEADLINE_LABELS = {
+  overdue: "Atrasados",
+  today: "Vencen hoy",
+  soon: "Vencen en 3 días",
+} as const;
+
+function parsePositive(value: string | null, fallback: number, max = Number.MAX_SAFE_INTEGER) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 ? Math.min(parsed, max) : fallback;
+}
+
+/** Pestaña activa según la URL (compatible con enlaces anteriores con ?status= y ?taxPending=). */
+function tabFromParams(params: URLSearchParams): Tab {
+  const tab = params.get("tab");
+  if (tab && TAB_VALUES.has(tab)) return tab as Tab;
+  if (params.get("taxPending") === "true") return "tax";
+  const status = params.get("status");
+  if (status && TAB_VALUES.has(status)) return status as Tab;
+  // Con un filtro de plazo o de cliente, se muestran todos los estados relevantes.
+  if (params.get("deadline")) return "active";
+  if (params.get("customerId")) return "all";
+  return "active";
+}
+
+function filtersFromTab(tab: Tab): Pick<OrderFiltersType, "status" | "statusGroup" | "taxPending"> {
+  if (tab === "active") return { statusGroup: "active" };
+  if (tab === "tax") return { taxPending: true };
+  if (tab === "all") return {};
+  return { status: tab };
+}
+
+/* ============================================================
+ * PAGE
+ * ============================================================ */
 
 export function OrdersPage() {
   const navigate = useNavigate();
-
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialFilters: OrderFiltersType = {
-    page: parsePage(searchParams.get("page")),
-    limit: parseLimit(searchParams.get("limit")),
+  const tab = tabFromParams(searchParams);
+  const search = searchParams.get("q") ?? "";
+  const customerId = searchParams.get("customerId") || undefined;
+  const deadline = (["overdue", "today", "soon"] as const).find((value) => value === searchParams.get("deadline"));
+  const paymentStatus = (searchParams.get("paymentStatus") as PaymentStatus | null) || undefined;
+  const orderedFrom = searchParams.get("orderedFrom") || undefined;
+  const orderedTo = searchParams.get("orderedTo") || undefined;
+  const promisedFrom = searchParams.get("promisedFrom") || undefined;
+  const promisedTo = searchParams.get("promisedTo") || undefined;
+  const page = parsePositive(searchParams.get("page"), 1);
+  const limit = parsePositive(searchParams.get("limit"), 20, 100);
 
-    orderNumber: parseOrderNumber(searchParams.get("orderNumber")),
+  const [searchDraft, setSearchDraft] = useState(search);
+  const extraFilterCount = [paymentStatus, orderedFrom, orderedTo, promisedFrom, promisedTo].filter(Boolean).length;
+  const [showMore, setShowMore] = useState(extraFilterCount > 0);
 
-    customerId: searchParams.get("customerId") || undefined,
-
-    status:
-      (searchParams.get("status") as OrderFiltersType["status"]) || undefined,
-
-    paymentStatus:
-      (searchParams.get(
-        "paymentStatus",
-      ) as OrderFiltersType["paymentStatus"]) || undefined,
-
-    orderedFrom: searchParams.get("orderedFrom") || undefined,
-    orderedTo: searchParams.get("orderedTo") || undefined,
-
-    promisedFrom: searchParams.get("promisedFrom") || undefined,
-    promisedTo: searchParams.get("promisedTo") || undefined,
-
-    taxPending: searchParams.get("taxPending") === "true" || undefined,
-
-    deadline: (["overdue", "today", "soon"] as const).find(
-      (value) => value === searchParams.get("deadline"),
-    ),
+  const filters: OrderFiltersType = {
+    page,
+    limit,
+    ...filtersFromTab(tab),
+    search: search || undefined,
+    customerId,
+    deadline,
+    paymentStatus,
+    orderedFrom,
+    orderedTo,
+    promisedFrom,
+    promisedTo,
   };
-  const [filters, setFilters] = useState<OrderFiltersType>(initialFilters);
-
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
-    null,
-  );
-  const { data: customerFromFilter } = useCustomer(filters.customerId);
-  const customerForFilter = filters.customerId
-    ? (customerFromFilter ?? selectedCustomer)
-    : null;
 
   const { data, isLoading, isFetching, isError, error } = useOrders(filters);
+  const { data: counts } = useOrderCounts();
+  const { data: customer } = useCustomer(customerId);
 
-  function updateUrl(nextFilters: OrderFiltersType) {
-    const params = new URLSearchParams();
-
-    if (nextFilters.orderNumber) {
-      params.set("orderNumber", String(nextFilters.orderNumber));
+  /** Actualiza parámetros de la URL; cualquier cambio de filtro vuelve a la página 1. */
+  function setParams(changes: Record<string, string | undefined>, resetPage = true) {
+    const next = new URLSearchParams(searchParams);
+    // Formato anterior de enlaces: se reemplaza por ?tab=
+    next.delete("status");
+    next.delete("taxPending");
+    next.delete("orderNumber");
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
     }
-
-    if (nextFilters.customerId) {
-      params.set("customerId", nextFilters.customerId);
-    }
-
-    if (nextFilters.status) {
-      params.set("status", nextFilters.status);
-    }
-
-    if (nextFilters.paymentStatus) {
-      params.set("paymentStatus", nextFilters.paymentStatus);
-    }
-
-    if (nextFilters.orderedFrom) {
-      params.set("orderedFrom", nextFilters.orderedFrom);
-    }
-
-    if (nextFilters.orderedTo) {
-      params.set("orderedTo", nextFilters.orderedTo);
-    }
-
-    if (nextFilters.promisedFrom) {
-      params.set("promisedFrom", nextFilters.promisedFrom);
-    }
-
-    if (nextFilters.promisedTo) {
-      params.set("promisedTo", nextFilters.promisedTo);
-    }
-
-    if (nextFilters.taxPending) {
-      params.set("taxPending", "true");
-    }
-
-    if (nextFilters.deadline) {
-      params.set("deadline", nextFilters.deadline);
-    }
-
-    if (nextFilters.page && nextFilters.page > 1) {
-      params.set("page", String(nextFilters.page));
-    }
-
-    if (nextFilters.limit && nextFilters.limit !== 20) {
-      params.set("limit", String(nextFilters.limit));
-    }
-
-    setSearchParams(params);
+    if (tab !== "active" && !("tab" in changes)) next.set("tab", tab);
+    if (resetPage) next.delete("page");
+    setSearchParams(next, { replace: true });
   }
 
-  function handleFiltersChange(nextFilters: OrderFiltersType) {
-    if (nextFilters.customerId !== filters.customerId) {
-      setSelectedCustomer(null);
-    }
+  // Búsqueda con pausa: no consulta en cada tecla.
+  useEffect(() => {
+    if (searchDraft === search) return;
+    const timer = window.setTimeout(() => setParams({ q: searchDraft.trim() || undefined }), 350);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchDraft]);
 
-    setFilters(nextFilters);
-    updateUrl(nextFilters);
+  function selectTab(value: Tab) {
+    setParams({ tab: value === "active" ? undefined : value });
   }
 
-  function handleCustomerChange(customer: Customer | null) {
-    setSelectedCustomer(customer);
-  }
-
-  function handlePageChange(page: number) {
-    const safePage = Number.isInteger(page) && page >= 1 ? page : 1;
-
-    handleFiltersChange({
-      ...filters,
-      page: safePage,
-    });
-  }
-
-  function handleLimitChange(limit: number) {
-    const safeLimit =
-      Number.isInteger(limit) && limit >= 1 ? Math.min(limit, 100) : 20;
-
-    handleFiltersChange({
-      ...filters,
-      page: 1,
-      limit: safeLimit,
-    });
+  function clearAll() {
+    setSearchDraft("");
+    setSearchParams(tab === "active" ? {} : { tab }, { replace: true });
   }
 
   const orders = data?.data ?? [];
-
-  const hasActiveFilters =
-    Boolean(filters.orderNumber) ||
-    Boolean(filters.customerId) ||
-    Boolean(filters.status) ||
-    Boolean(filters.paymentStatus) ||
-    Boolean(filters.orderedFrom) ||
-    Boolean(filters.orderedTo) ||
-    Boolean(filters.promisedFrom) ||
-    Boolean(filters.promisedTo) ||
-    Boolean(filters.taxPending) ||
-    Boolean(filters.deadline);
+  const hasFilters = Boolean(search || customerId || deadline || extraFilterCount > 0);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      {/* Encabezado */}
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Pedidos</h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Gestiona tus pedidos, estados y pagos.
+          <p className="mt-0.5 hidden text-sm text-slate-500 sm:block">
+            Lo más urgente primero: ordenados por fecha de entrega.
           </p>
         </div>
-
         {/* En celular se usa el botón central "Nuevo" de la barra inferior. */}
         <div className="hidden lg:block">
           <Button
@@ -228,119 +175,187 @@ export function OrdersPage() {
         </div>
       </div>
 
-      {filters.deadline && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <span>
-            Mostrando pedidos{" "}
-            <strong>
-              {filters.deadline === "overdue"
-                ? "atrasados"
-                : filters.deadline === "today"
-                  ? "que vencen hoy"
-                  : "que vencen en los próximos 3 días"}
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => handleFiltersChange({ ...filters, deadline: undefined, page: 1 })}
-            className="shrink-0 font-semibold underline"
-          >
-            Quitar
-          </button>
-        </div>
-      )}
-
-      {/* Accesos rápidos por estado */}
-      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filtrar por estado">
-        {QUICK_STATUSES.map((option) => {
-          const active = !filters.taxPending && filters.status === option.value;
-
-          return (
-            <button
-              key={option.label}
-              type="button"
-              aria-pressed={active}
-              onClick={() => handleFiltersChange({ ...filters, status: option.value, taxPending: undefined, page: 1 })}
-              className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${
-                active
-                  ? "bg-slate-900 text-white"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
+      {/* Buscador */}
+      <div className="flex gap-2">
+        <label className="relative flex-1">
+          <span className="sr-only">Buscar pedidos</span>
+          <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            type="search"
+            value={searchDraft}
+            onChange={(event) => setSearchDraft(event.target.value)}
+            placeholder="N° de pedido o cliente"
+            className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-3 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 sm:text-sm"
+          />
+        </label>
         <button
           type="button"
-          aria-pressed={Boolean(filters.taxPending)}
-          onClick={() => handleFiltersChange({ ...filters, status: undefined, taxPending: filters.taxPending ? undefined : true, page: 1 })}
-          className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-medium transition ${
-            filters.taxPending
-              ? "bg-amber-600 text-white"
-              : "bg-white text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50"
+          onClick={() => setShowMore((open) => !open)}
+          aria-expanded={showMore}
+          className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-medium transition ${
+            showMore || extraFilterCount > 0
+              ? "border-indigo-300 bg-indigo-50 text-indigo-700"
+              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
-          Documentos por emitir
+          <SlidersHorizontal size={18} aria-hidden="true" />
+          <span className="hidden sm:inline">Más filtros</span>
+          {extraFilterCount > 0 && (
+            <span className="rounded-full bg-indigo-600 px-1.5 text-xs font-semibold text-white">{extraFilterCount}</span>
+          )}
         </button>
       </div>
 
-      {/* Filtros */}
-      <OrderFilters
-        filters={filters}
-        selectedCustomer={customerForFilter}
-        onChange={handleFiltersChange}
-        onCustomerChange={handleCustomerChange}
-      />
+      {/* Pestañas por estado */}
+      <div
+        role="tablist"
+        aria-label="Estado de los pedidos"
+        className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden"
+      >
+        {TABS.map((option) => {
+          const active = tab === option.value;
+          const count = counts?.[option.count];
+          if (option.value === "tax" && !count && !active) return null;
+          if (option.value === "CANCELLED" && !count && !active) return null;
+
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectTab(option.value)}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium transition ${
+                active
+                  ? option.tone === "amber"
+                    ? "bg-amber-600 text-white"
+                    : "bg-slate-900 text-white"
+                  : option.tone === "amber"
+                    ? "bg-white text-amber-800 ring-1 ring-amber-200 hover:bg-amber-50"
+                    : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {option.label}
+              {count !== undefined && (
+                <span className={`rounded-full px-1.5 text-xs ${active ? "bg-white/20" : "bg-slate-100 text-slate-600"}`}>
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filtros secundarios */}
+      {showMore && (
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-5 sm:p-4">
+          <label className="col-span-2 text-xs font-medium text-slate-600 sm:col-span-1">
+            Pago
+            <select
+              value={paymentStatus ?? ""}
+              onChange={(event) => setParams({ paymentStatus: event.target.value || undefined })}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+            >
+              {PAYMENT_OPTIONS.map((option) => (
+                <option key={option.label} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          {([
+            ["orderedFrom", "Pedido desde", orderedFrom],
+            ["orderedTo", "Pedido hasta", orderedTo],
+            ["promisedFrom", "Entrega desde", promisedFrom],
+            ["promisedTo", "Entrega hasta", promisedTo],
+          ] as const).map(([key, label, value]) => (
+            <label key={key} className="text-xs font-medium text-slate-600">
+              {label}
+              <input
+                type="date"
+                value={value ?? ""}
+                onChange={(event) => setParams({ [key]: event.target.value || undefined })}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-base sm:text-sm"
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {/* Filtros activos */}
+      {(customerId || deadline || hasFilters) && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {customerId && (
+            <Chip label={`Cliente: ${customer?.name ?? "…"}`} onRemove={() => setParams({ customerId: undefined })} />
+          )}
+          {deadline && <Chip label={DEADLINE_LABELS[deadline]} tone="amber" onRemove={() => setParams({ deadline: undefined })} />}
+          {search && <Chip label={`“${search}”`} onRemove={() => { setSearchDraft(""); setParams({ q: undefined }); }} />}
+          {hasFilters && (
+            <button type="button" onClick={clearAll} className="px-1 font-medium text-indigo-600 hover:text-indigo-800">
+              Limpiar todo
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab === "tax" && (
+        <Link
+          to="/billing"
+          className="mb-3 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100"
+        >
+          <ReceiptText size={20} className="shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <strong className="block">Facturar varios pedidos juntos</strong>
+            Agrupa por cliente y copia los datos al SII en un paso.
+          </span>
+          <ChevronRight size={18} className="shrink-0" aria-hidden="true" />
+        </Link>
+      )}
 
       {/* Resultados */}
       {isLoading ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white p-12 text-center shadow-xs">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-          <span className="mt-3 text-sm text-slate-500 font-medium">
-            Cargando pedidos...
-          </span>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="h-20 animate-pulse rounded-xl bg-white" />
+          ))}
         </div>
       ) : isError ? (
-        <div className="rounded-xl bg-white p-6 shadow-sm">
-          <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
-            {getApiErrorMessage(error)}
-          </div>
-        </div>
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">{getApiErrorMessage(error)}</div>
       ) : orders.length === 0 ? (
-        <div className="rounded-xl bg-white p-12 text-center shadow-sm">
+        <div className="rounded-xl bg-white p-10 text-center shadow-sm">
           <h3 className="font-semibold text-slate-900">
-            {hasActiveFilters
-              ? "No encontramos pedidos"
-              : "Aún no tienes pedidos"}
+            {hasFilters ? "No encontramos pedidos con esos filtros" : tab === "active" ? "No hay pedidos en curso" : "No hay pedidos aquí"}
           </h3>
-
           <p className="mt-1 text-sm text-slate-500">
-            {hasActiveFilters
-              ? "Prueba cambiando los filtros utilizados."
-              : "Crea tu primer pedido para comenzar a gestionar tu producción."}
+            {hasFilters ? "Prueba con otra búsqueda o limpia los filtros." : "Crea un pedido con el botón Nuevo."}
           </p>
-
-          {!hasActiveFilters && (
-            <div className="mt-5">
-              <Button
-                type="button"
-                onClick={() => navigate("/orders/new")}
-                className="rounded-lg bg-indigo-600 px-4 py-2.5 font-medium text-white transition hover:bg-indigo-700"
-              >
-                + Crear pedido
-              </Button>
-            </div>
+          {hasFilters && (
+            <button type="button" onClick={clearAll} className="mt-4 text-sm font-semibold text-indigo-600">
+              Limpiar filtros
+            </button>
           )}
         </div>
       ) : data ? (
         <OrdersList
           data={data}
           isFetching={isFetching}
-          onPageChange={handlePageChange}
-          onLimitChange={handleLimitChange}
+          onPageChange={(next) => setParams({ page: next > 1 ? String(next) : undefined }, false)}
+          onLimitChange={(next) => setParams({ limit: next !== 20 ? String(next) : undefined })}
         />
       ) : null}
     </div>
+  );
+}
+
+function Chip({ label, onRemove, tone }: { label: string; onRemove: () => void; tone?: "amber" }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1 font-medium ${
+        tone === "amber" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"
+      }`}
+    >
+      {label}
+      <button type="button" onClick={onRemove} aria-label={`Quitar filtro ${label}`} className="rounded-full p-1 hover:bg-black/10">
+        <X size={14} aria-hidden="true" />
+      </button>
+    </span>
   );
 }

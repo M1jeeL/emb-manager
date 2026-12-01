@@ -12,105 +12,73 @@ function formatCurrency(value: string | number) {
   }).format(Number(value));
 }
 
-const ITEM_STATUS_LABELS: Record<string, string> = {
-  PENDING: "Pendiente",
-  IN_PROGRESS: "En producción",
-  READY: "Listo",
-  DELIVERED: "Entregado",
-  CANCELLED: "Cancelado",
+const ITEM_STATUS: Record<string, { label: string; className: string }> = {
+  PENDING: { label: "Pendiente", className: "bg-slate-100 text-slate-600" },
+  IN_PROGRESS: { label: "En producción", className: "bg-indigo-50 text-indigo-700" },
+  READY: { label: "Listo", className: "bg-emerald-50 text-emerald-700" },
+  DELIVERED: { label: "Entregado", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "Cancelado", className: "bg-red-50 text-red-700" },
 };
 
+/** Prenda del pedido en modo lectura: compacta y fácil de escanear. */
 export function OrderDetailItemCard({ item }: OrderDetailItemCardProps) {
+  const status = ITEM_STATUS[item.status] ?? { label: item.status, className: "bg-slate-100 text-slate-600" };
+  const variant = [item.size && `Talla ${item.size}`, item.color].filter(Boolean).join(" · ");
+
   return (
-    <article className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+    <article className="rounded-xl border border-slate-200 p-3 sm:p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold text-slate-900">
-              {item.garment.name}
+              {item.quantity} × {item.garment.name}
             </h3>
-
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-              {ITEM_STATUS_LABELS[item.status] ?? item.status}
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${status.className}`}>
+              {status.label}
             </span>
           </div>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Cantidad:{" "}
-            <strong className="font-semibold text-slate-700">
-              {item.quantity}
-            </strong>
-          </p>
-          {(item.size || item.color) && <p className="mt-1 text-sm text-slate-600">{[item.size && `Talla ${item.size}`, item.color && `Color ${item.color}`].filter(Boolean).join(" · ")}</p>}
-
-          {item.description && (
-            <p className="mt-2 text-sm text-slate-600">{item.description}</p>
-          )}
-
-          {item.notes && (
-            <p className="mt-2 whitespace-pre-wrap text-xs text-slate-500">
-              Nota: {item.notes}
-            </p>
-          )}
+          {variant && <p className="mt-0.5 text-sm text-slate-600">{variant}</p>}
         </div>
-
-        <div className="text-left sm:text-right">
-          <p className="text-xs text-slate-400">Subtotal</p>
-          <p className="mt-1 text-lg font-bold text-slate-900">
-            {formatCurrency(item.subtotal)}
-          </p>
-        </div>
+        <p className="shrink-0 text-base font-bold text-slate-900">{formatCurrency(item.subtotal)}</p>
       </div>
 
-      <div className="mt-4 border-t border-slate-200 pt-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-slate-800">Bordados</h4>
-
-          <span className="text-xs text-slate-400">
-            {item.logos.length} {item.logos.length === 1 ? "diseño" : "diseños"}
-          </span>
+      {(item.description || item.notes) && (
+        <div className="mt-2 space-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+          {item.description && <p className="whitespace-pre-wrap">{item.description}</p>}
+          {item.notes && <p className="whitespace-pre-wrap text-xs">Preparación: {item.notes}</p>}
         </div>
+      )}
 
-        {item.logos.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-3 text-sm text-amber-700">
-            Esta prenda no tiene bordados asociados.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {item.logos.map((itemLogo) => {
-              const subtotal = Number(itemLogo.unitPrice) * itemLogo.quantity;
-
-              return (
-                <div
-                  key={itemLogo.id}
-                  className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-slate-800">
-                      {itemLogo.logoName}
-                    </p>
-
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {itemLogo.quantity} × {formatCurrency(itemLogo.unitPrice)}
-                    </p>
-                    {itemLogo.placement && <p className="mt-1 text-xs font-medium text-indigo-700">Ubicación: {itemLogo.placement}</p>}
-
-                    {itemLogo.notes && (
-                      <p className="mt-1 text-xs text-slate-400">
-                        {itemLogo.notes}
-                      </p>
-                    )}
-                  </div>
-
-                  <p className="font-semibold text-slate-900">
-                    {formatCurrency(subtotal)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {item.logos.length === 0 ? (
+        <p className="mt-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          Esta prenda no tiene bordados asociados.
+        </p>
+      ) : (
+        <ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
+          {item.logos.map((itemLogo) => (
+            <li key={itemLogo.id} className="flex items-start justify-between gap-3 pt-2 [&:not(:first-child)]:mt-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-800">
+                  Bordado {itemLogo.logoName}
+                  {itemLogo.placement && (
+                    <span className="font-normal text-indigo-700"> · {itemLogo.placement}</span>
+                  )}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {itemLogo.quantity} × {formatCurrency(itemLogo.unitPrice)}
+                  {itemLogo.quantity < item.quantity && ` (de ${item.quantity} prendas)`}
+                </p>
+                {itemLogo.notes && <p className="text-xs text-slate-400">{itemLogo.notes}</p>}
+              </div>
+              {item.logos.length > 1 && (
+                <p className="shrink-0 text-sm font-semibold text-slate-700">
+                  {formatCurrency(Number(itemLogo.unitPrice) * itemLogo.quantity)}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }

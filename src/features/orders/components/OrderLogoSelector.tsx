@@ -54,6 +54,16 @@ export function OrderLogoSelector({
 
   const logos = data?.data ?? [];
 
+  // En pantallas chicas, al abrir la búsqueda se lleva al inicio de la
+  // pantalla para que los resultados no queden tapados por la barra inferior.
+  useEffect(() => {
+    if (!open || window.innerWidth >= 1024) return;
+    const timer = window.setTimeout(() => {
+      containerRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -94,7 +104,7 @@ export function OrderLogoSelector({
   });
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative scroll-mt-20">
       <button
         type="button"
         disabled={disabled || itemQuantity <= 0}

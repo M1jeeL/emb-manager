@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import { Header } from "./Header";
@@ -26,6 +26,12 @@ export function AppLayout() {
     setLastPath(location.pathname);
     if (mobileMenuOpen) setMobileMenuOpen(false);
   }
+
+  // Cada pantalla nueva empieza arriba (el desplazamiento vive en <main>).
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
 
   useEffect(() => {
     try {
@@ -85,7 +91,7 @@ export function AppLayout() {
             sidebarCollapsed={sidebarCollapsed}
           />
 
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <main ref={mainRef} className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-0 w-full max-w-[1600px] px-3 py-4 pb-28 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
               <Outlet />
             </div>

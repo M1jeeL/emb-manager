@@ -9,6 +9,7 @@ import type {
   UpdateOrderPayload,
   UpdateOrderItemsPayload,
   UpdateTaxDocumentPayload,
+  OrderStatusCounts,
 } from "../types";
 
 function buildQueryString(filters: OrderFilters = {}) {
@@ -66,6 +67,14 @@ function buildQueryString(filters: OrderFilters = {}) {
     params.set("deadline", filters.deadline);
   }
 
+  if (filters.search?.trim()) {
+    params.set("search", filters.search.trim());
+  }
+
+  if (filters.statusGroup) {
+    params.set("statusGroup", filters.statusGroup);
+  }
+
   const query = params.toString();
 
   return query ? `?${query}` : "";
@@ -78,6 +87,14 @@ export const ordersApi = {
 
   findAll(filters: OrderFilters = {}) {
     return apiRequest<OrderListResponse>(`/orders${buildQueryString(filters)}`);
+  },
+
+  /* ============================================================
+   * COUNTS
+   * ============================================================ */
+
+  counts() {
+    return apiRequest<OrderStatusCounts>("/orders/counts");
   },
 
   /* ============================================================

@@ -69,7 +69,7 @@ export function OrderSummary({
       <div className="space-y-4 p-5">
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-lg bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Prendas</p>
+            <p className="text-xs text-slate-500">Tipos de prenda</p>
 
             <p className="mt-1 text-lg font-semibold text-slate-900">
               {garmentCount}
@@ -77,7 +77,7 @@ export function OrderSummary({
           </div>
 
           <div className="rounded-lg bg-slate-50 p-3">
-            <p className="text-xs text-slate-500">Items</p>
+            <p className="text-xs text-slate-500">Unidades</p>
 
             <p className="mt-1 text-lg font-semibold text-slate-900">
               {itemCount}
@@ -85,6 +85,7 @@ export function OrderSummary({
           </div>
         </div>
 
+        {onStatusChange && (
         <div>
           <label className="mb-1.5 block text-sm font-medium text-slate-700">
             Estado inicial
@@ -105,6 +106,7 @@ export function OrderSummary({
             ))}
           </select>
         </div>
+        )}
 
         <div className="space-y-2 border-t border-slate-200 pt-4">
           <div className="flex items-center justify-between text-sm">

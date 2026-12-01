@@ -431,4 +431,15 @@ export interface OrderFilters {
 
   /** Plazo de entrega: atrasados, vencen hoy o próximos 3 días. */
   deadline?: "overdue" | "today" | "soon";
+
+  /** Número de pedido o nombre/empresa del cliente. */
+  search?: string;
+
+  /** active = pendientes, en producción y listos. */
+  statusGroup?: "active";
 }
+
+export type OrderStatusCounts = Record<
+  OrderStatus | "ACTIVE" | "ALL" | "TAX_PENDING" | "OVERDUE",
+  number
+>;
